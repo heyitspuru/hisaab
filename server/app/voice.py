@@ -14,6 +14,7 @@ SARVAM_URL = "https://api.sarvam.ai"
 STT_MODEL = "saaras:v4"
 TTS_MODEL = "bulbul:v4-flash"
 TTS_SPEAKER = "ritu_hi_customer_warm"
+TTS_PACE = 0.95
 RATE_LIMIT = 20
 
 KEYTERMS = sorted({w.name_hi for w in WORKERS.values()} | {w.village_hi for w in WORKERS.values()}
@@ -64,7 +65,7 @@ async def synthesize(key: str, text: str, cache_dir: Path) -> bytes:
             f"{SARVAM_URL}/text-to-speech",
             headers={"api-subscription-key": key},
             json={"text": text, "language_code": "hi-IN", "model": TTS_MODEL, "speaker": TTS_SPEAKER,
-                  "output_audio_codec": "mp3"},
+                  "pace": TTS_PACE, "output_audio_codec": "mp3"},
         )
     if resp.status_code != 200:
         raise VoiceError(f"text-to-speech failed with HTTP {resp.status_code}")
