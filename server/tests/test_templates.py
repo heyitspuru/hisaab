@@ -1,6 +1,8 @@
+import json
 import re
 from dataclasses import replace
 from datetime import date
+from pathlib import Path
 
 import pytest
 
@@ -101,3 +103,9 @@ def test_wage_track_waits_at_the_payment_order_when_no_fto_was_signed():
     assert [stop["state"] for stop in R.wage_card(p)["track"]] == ["done", "waiting", "todo", "todo"]
     resent = R.wage_card(BASE, resent=True)["track"]
     assert [stop["state"] for stop in resent] == ["done", "done", "done", "waiting"]
+
+
+def test_every_recorded_clip_exists_and_fits_the_length_of_its_line():
+    audio = Path(__file__).resolve().parents[2] / "web" / "public" / "audio"
+    for text, name in json.loads((audio / "manifest.json").read_text()).items():
+        assert (audio / name).stat().st_size < 1500 * len(text), text
