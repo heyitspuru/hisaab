@@ -1,7 +1,9 @@
 import "@fontsource/noto-sans-devanagari/400.css";
 import "@fontsource/noto-sans-devanagari/600.css";
 import "@fontsource/noto-sans-devanagari/700.css";
-import "./styles.css";
+import "./tokens.css";
+import "./phone.css";
+import "./admin.css";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Admin } from "./Admin";

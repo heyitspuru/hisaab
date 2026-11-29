@@ -1,0 +1,101 @@
+:root {
+  --surface: #ffffff;
+  --paper: #f9f6f2;
+  --paper-2: #f2efe9;
+  --line: #e1dfdb;
+  --line-2: #cac7c2;
+  --ink: #18171e;
+  --ink-2: #52515a;
+  --ink-3: #6b6b72;
+  --on-dark-2: #b7b6b9;
+  --accent: #6239ba;
+  --accent-deep: #4e2999;
+  --accent-wash: #f0eefc;
+  --accent-on-dark: #ad9bf6;
+  --go: #087736;
+  --go-deep: #10602d;
+  --go-wash: #e3f6e6;
+  --stop: #be2323;
+  --stop-deep: #9e1618;
+  --stop-wash: #ffebe8;
+  --warn: #845a0f;
+  --warn-wash: #fcefd4;
+  --dot-accent: rgb(98 57 186 / 0.22);
+  --dot-dark: rgb(245 244 253 / 0.1);
+  --halo: rgb(255 255 255 / 0.12);
+  --ring-glow: rgb(255 255 255 / 0.35);
+  --ring-clear: rgb(255 255 255 / 0);
+  --listen-glow: rgb(98 57 186 / 0.25);
+  --lift: 0 0.75rem 1.5rem -0.75rem rgb(24 23 30 / 0.28), 0 0.125rem 0.25rem rgb(24 23 30 / 0.08);
+
+  --font-hi: "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Devanagari", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --text-xs: 0.75rem;
+  --text-s: 0.8125rem;
+  --text-sm: 0.875rem;
+  --text-m: 1rem;
+  --text-hi: 1.125rem;
+  --text-l: 1.25rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 2rem;
+  --text-3xl: 2.5rem;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --r: 0.5rem;
+  --r-round: 62rem;
+  --tap: 3rem;
+  --tap-l: 4rem;
+  --round: 5.5rem;
+  --hair: 0.0625rem solid var(--line);
+  --edge: 0.0625rem solid var(--ink-3);
+  --perf: 0.0625rem dashed var(--line-2);
+  --leader: 0.0625rem dotted var(--ink-3);
+  --focus: 0.125rem solid var(--accent);
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --spring: cubic-bezier(0.3, 0.7, 0.4, 1.4);
+
+  --ink-soft: var(--ink-2);
+  --muted: var(--ink-2);
+  --brand: var(--ink);
+  --brand-ink: var(--surface);
+  --brand-soft: var(--on-dark-2);
+  --go-press: var(--go-deep);
+  --stop-press: var(--stop-deep);
+  --helpline-bubble: var(--surface);
+  --worker-bubble: var(--paper-2);
+  --notice-bg: var(--warn-wash);
+  --danger-bg: var(--stop-wash);
+  --ok-bg: var(--go-wash);
+  --ok-ink: var(--go);
+  --off-bg: var(--warn-wash);
+  --off-ink: var(--warn);
+  --shadow: var(--lift);
+  --a-bg: var(--surface);
+  --a-panel: var(--paper-2);
+  --a-line: var(--line);
+  --a-ink: var(--ink);
+  --a-muted: var(--ink-2);
+  --a-critical: var(--stop);
+  --a-critical-bg: var(--stop-wash);
+  --a-attention: var(--warn);
+  --a-attention-bg: var(--warn-wash);
+  --a-done: var(--go);
+  --a-done-bg: var(--go-wash);
+  --a-normal-bg: var(--paper-2);
+  --a-highlight: var(--accent-wash);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
