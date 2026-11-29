@@ -169,6 +169,7 @@ function Detail({ no }: { no: string }) {
   const lastCallback = [...data.timeline].reverse().find((e) => e.kind.startsWith("callback_"));
   const corrected = new Map(data.corrections.map((c) => [c.field, c]));
   const fieldKey: Record<string, string> = { "Days worked": "days", Month: "month", Work: "work" };
+  const [they, their] = data.worker.gender === "F" ? ["she", "Her"] : ["he", "His"];
 
   return (
     <main className="admin-main detail">
@@ -205,10 +206,10 @@ function Detail({ no }: { no: string }) {
       </section>
 
       <section className="panel">
-        <h2>What she said → what we filed</h2>
+        <h2>What {they} said → what we filed</h2>
         <div className="said-filed">
           <div>
-            <h3>Her words on the call (Hindi, as heard)</h3>
+            <h3>{their} words on the call (Hindi, as heard)</h3>
             <ul className="said">
               {data.said.map((s, i) => (
                 <li key={i}>

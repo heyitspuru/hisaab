@@ -30,8 +30,8 @@ def complaint_row(c: Complaint) -> dict:
     return {
         "no": c.no,
         "state": c.state.value,
-        "worker": {"id": w.id, "name": w.name_en, "name_hi": w.name_hi, "village": w.village_en, "block": w.block_en,
-                   "district": w.district_en, "state": w.state_en, "phone_last4": w.phone_last4},
+        "worker": {"id": w.id, "name": w.name_en, "name_hi": w.name_hi, "gender": w.gender, "village": w.village_en,
+                   "block": w.block_en, "district": w.district_en, "state": w.state_en, "phone_last4": w.phone_last4},
         "issue": p.code.label_en,
         "official_code": p.code.official,
         "actor": p.code.actor.value,

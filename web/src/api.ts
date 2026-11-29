@@ -76,7 +76,7 @@ export interface Clock {
 export interface ComplaintRow {
   no: string;
   state: "filed" | "enquiry_started" | "payment_resent" | "resolved";
-  worker: { id: string; name: string; name_hi: string; village: string; block: string; district: string; state: string; phone_last4: string };
+  worker: { id: string; name: string; name_hi: string; gender: string; village: string; block: string; district: string; state: string; phone_last4: string };
   issue: string;
   official_code: string;
   actor: string;
