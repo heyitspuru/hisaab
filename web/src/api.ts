@@ -152,6 +152,7 @@ export interface Field {
 }
 
 export interface ComplaintDetail extends ComplaintRow {
+  lang: Lang;
   officer: string;
   said: { hi: string; understood: string | null; at: string }[];
   filed: FiledField[];

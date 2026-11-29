@@ -185,6 +185,7 @@ def test_call_starts_with_a_language_choice_and_runs_in_english(client):
     ack = call.say("yes")
     assert "M K, 1 0 0 4" in " ".join(ack["speech_en"])
     call.say("yes")
+    assert client.get("/api/admin/complaints/MK-1004").json()["lang"] == "en"
     client.post("/api/admin/complaints/MK-1004/actions", json={"action": "payment_resent"})
     ringing = client.get("/api/phone/DEMO-UP-BSR-005-0142/ringing").json()["callback"]
     assert client.post(f"/api/callbacks/{ringing['id']}/answer").json()["ask"]["lang"] == "en"

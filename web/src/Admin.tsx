@@ -393,11 +393,11 @@ function Detail({ no }: { no: string }) {
           <h2 className="dsec-title">What {they} said → what we filed</h2>
           <div className="sf">
             <div>
-              <h3 className="dsec-sub">{their} words on the call (Hindi, as heard)</h3>
+              <h3 className="dsec-sub">{their} words on the call ({data.lang === "en" ? "English" : "Hindi"}, as heard)</h3>
               <ul className="sf-quotes">
                 {data.said.map((s, i) => (
                   <li key={i} className="sf-quote">
-                    <p className="sf-hi" lang="hi">
+                    <p className="sf-hi" lang={data.lang}>
                       {s.hi}
                     </p>
                     {s.understood && <p className="sf-understood">Understood: {s.understood}</p>}
@@ -643,7 +643,7 @@ function ActionBar({ d, acting, onAct }: { d: ComplaintDetail; acting: Action | 
               {CALLBACK_WORDS[d.callback]}
             </span>
           ) : d.state === "resolved" ? null : d.callback_consent ? (
-            `Payment re-sent rings the worker's phone (ending ${d.worker.phone_last4}) with a Hindi callback.`
+            `Payment re-sent rings the worker's phone (ending ${d.worker.phone_last4}) with a ${d.lang === "en" ? "English" : "Hindi"} callback.`
           ) : (
             "The worker did not say yes to a callback, so the phone will not ring."
           )}

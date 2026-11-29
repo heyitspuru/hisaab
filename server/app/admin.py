@@ -163,6 +163,7 @@ def complaint_detail(c: Complaint, call: CallSession | None, callbacks: list[dic
                               note=CALLBACK_NOTE[cb["state"]].format(WORKERS[c.worker_id].phone_last4)).model_dump())
     return {
         **complaint_row(c),
+        "lang": c.lang,
         "officer": f"Programme Officer, {WORKERS[c.worker_id].block_en} block",
         "said": said,
         "filed": filed_fields(c),
