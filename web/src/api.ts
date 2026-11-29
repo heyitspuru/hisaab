@@ -1,0 +1,171 @@
+export type Expect = "yesno" | "free" | "name" | "digits" | "complaint_no" | "none";
+export type InputMode = "voice" | "keypad" | "text";
+export type Source = "voice" | "typed" | "keypad" | "silence";
+
+export interface Line {
+  hi: string;
+  en: string;
+}
+
+export type Card = Record<string, string>;
+
+export interface Reply {
+  hi: string;
+  en: string;
+  lines: Line[];
+  card: Card | null;
+  speech: string[];
+  expect: Expect;
+  input: InputMode;
+  end: boolean;
+}
+
+export interface Turn {
+  who: "worker" | "helpline";
+  hi: string;
+  en: string;
+  at: string;
+  source: string | null;
+  understood: string | null;
+  lines: Line[];
+  card: Card | null;
+}
+
+export interface CallView {
+  id: string;
+  step: string;
+  seq: number;
+  reply: Reply | null;
+  turns: Turn[];
+  worker_id: string | null;
+  complaint_no: string | null;
+  ended: boolean;
+  handed_over: boolean;
+}
+
+export interface DemoWorker {
+  id: string;
+  name: string;
+  name_hi: string;
+  gender: string;
+  village: string;
+  village_hi: string;
+  block: string;
+  district: string;
+  relation: string;
+  relative: string;
+  relative_hi: string;
+  phone_last4: string;
+  status: string;
+}
+
+export interface Callback {
+  id: number;
+  worker_id: string;
+  complaint_no: string;
+  state: string;
+  created_at: string;
+}
+
+export interface Clock {
+  label: string;
+  tone: "critical" | "attention" | "normal" | "done";
+  sort: number;
+}
+
+export interface ComplaintRow {
+  no: string;
+  state: "filed" | "enquiry_started" | "payment_resent" | "resolved";
+  worker: { id: string; name: string; name_hi: string; village: string; block: string; district: string; state: string; phone_last4: string };
+  issue: string;
+  official_code: string;
+  actor: string;
+  unpaid: number;
+  compensation_act: number | null;
+  compensation_mis: number | null;
+  filed_on: string;
+  enquiry_due: string;
+  resolution_due: string;
+  clock: Clock;
+  callback_consent: boolean | null;
+}
+
+export interface Field {
+  label: string;
+  value: string;
+  note?: string;
+}
+
+export interface ComplaintDetail extends ComplaintRow {
+  officer: string;
+  said: { hi: string; understood: string | null; at: string }[];
+  filed: Field[];
+  corrections: { field: string; old: string; new: string; said: string }[];
+  compensation: { act: number | null; mis: number | null; act_formula?: string; mis_formula?: string; note?: string };
+  record: Field[];
+  transcript: Turn[];
+  timeline: { at: string; kind: string; note: string }[];
+  resent_on: string | null;
+}
+
+export interface Handover {
+  id: number;
+  call_id: string;
+  worker_id: string | null;
+  step: string;
+  reason: string;
+  created_at: string;
+}
+
+export interface AdminList {
+  today: string;
+  summary: { open: number; overdue: number; unpaid: number; compensation_act: number; compensation_mis: number };
+  complaints: ComplaintRow[];
+  handovers: Handover[];
+}
+
+export class NetworkError extends Error {}
+
+async function request<T>(path: string, init?: RequestInit, timeoutMs = 10000): Promise<T> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let res: Response;
+  try {
+    res = await fetch(path, { ...init, signal: controller.signal });
+  } catch (err) {
+    clearTimeout(timer);
+    throw new NetworkError(String(err));
+  }
+  clearTimeout(timer);
+  if (res.status >= 500) throw new NetworkError(`HTTP ${res.status}`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()) as T;
+}
+
+const json = (body: unknown): RequestInit => ({
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+export const api = {
+  status: () => request<{ sarvam: boolean }>("/api/status"),
+  demo: () => request<{ today: string; workers: DemoWorker[] }>("/api/demo"),
+  startCall: () => request<CallView>("/api/calls", { method: "POST" }),
+  getCall: (id: string) => request<CallView>(`/api/calls/${id}`),
+  turn: (id: string, seq: number, text: string | null, source: Source) =>
+    request<CallView>(`/api/calls/${id}/turns`, json({ seq, text, source })),
+  ringing: (workerId: string) => request<{ callback: Callback | null }>(`/api/phone/${workerId}/ringing`),
+  answer: (id: number) => request<{ reply: Reply; complaint_no: string }>(`/api/callbacks/${id}/answer`, { method: "POST" }),
+  missed: (id: number) => request<{ ok: boolean }>(`/api/callbacks/${id}/missed`, { method: "POST" }),
+  complaints: () => request<AdminList>("/api/admin/complaints"),
+  complaint: (no: string) => request<ComplaintDetail>(`/api/admin/complaints/${no}`),
+  act: (no: string, action: "enquiry_started" | "payment_resent" | "resolved") =>
+    request<ComplaintDetail>(`/api/admin/complaints/${no}/actions`, json({ action })),
+  reset: () => request<{ ok: boolean }>("/api/admin/reset", { method: "POST" }),
+  stt: async (audio: Blob) => {
+    const form = new FormData();
+    form.append("file", audio, "speech.webm");
+    return request<{ text: string }>("/api/stt", { method: "POST", body: form }, 30000);
+  },
+};
