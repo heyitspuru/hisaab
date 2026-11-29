@@ -197,7 +197,7 @@ def acknowledgement_card(w: Worker, c: Complaint) -> dict:
 
 def greeting(f) -> Lines:
     return [
-        ("नमस्ते, यह मज़दूरी कहाँ हेल्पलाइन है।", "Namaste, this is the Mazdoori Kahan helpline."),
+        ("नमस्ते, यह हिसाब हेल्पलाइन है।", "Namaste, this is the Hisaab helpline."),
         ("मैं कंप्यूटर सहायक हूँ। यह सरकारी लाइन नहीं, मदद सेवा है।",
          "I am a computer assistant. This is a help service, not a government line."),
         ("आपकी बात लिखी जाएगी। आगे बात करें?", "What you say will be written down. Shall we go on?"),
@@ -527,7 +527,7 @@ def silence_fallback(f) -> Lines:
 def callback_ask(f, w: Worker) -> Lines:
     verb = "रही" if w.gender == "F" else "रहे"
     return [
-        ("नमस्ते, मैं मज़दूरी कहाँ हेल्पलाइन से बोल रही हूँ।", "Namaste, this is the Mazdoori Kahan helpline."),
+        ("नमस्ते, मैं हिसाब हेल्पलाइन से बोल रही हूँ।", "Namaste, this is the Hisaab helpline."),
         (f"क्या {w.name_hi} जी बात कर {verb} हैं?", f"Am I speaking with {w.name_en} ji?"),
     ]
 
@@ -544,5 +544,5 @@ def callback_message(f, w: Worker, p: Payment, c: Complaint) -> Lines:
 
 
 def callback_other(f) -> Lines:
-    return [("कोई बात नहीं। उन्हें बताइए कि मज़दूरी कहाँ हेल्पलाइन से फ़ोन आया था। धन्यवाद।",
-             "No problem. Please tell them the Mazdoori Kahan helpline called. Thank you.")]
+    return [("कोई बात नहीं। उन्हें बताइए कि हिसाब हेल्पलाइन से फ़ोन आया था। धन्यवाद।",
+             "No problem. Please tell them the Hisaab helpline called. Thank you.")]

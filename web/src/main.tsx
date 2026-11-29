@@ -17,7 +17,7 @@ function App() {
     return () => window.removeEventListener("popstate", onPop);
   }, []);
   useEffect(() => {
-    document.title = path.startsWith("/admin") ? "Officials' dashboard · Mazdoori Kahan" : "मज़दूरी कहाँ? · Mazdoori Kahan";
+    document.title = path.startsWith("/admin") ? "Officials' dashboard · Hisaab" : "Hisaab · हिसाब";
   }, [path]);
   return path.startsWith("/admin") ? <Admin path={path} /> : <Phone />;
 }

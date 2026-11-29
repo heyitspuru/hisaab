@@ -1,6 +1,6 @@
-# Mazdoori Kahan? (मज़दूरी कहाँ?, "Where are my wages?")
+# Hisaab (हिसाब, "the account")
 
-A voice helpline in Hindi and English for rural job-guarantee workers under VB-G RAM G, the law that replaced MGNREGA. The worker gives a missed call, picks Hindi or English, says her problem in her own words, and hears why her wage is stuck and the one step that fixes it. The helpline then files a dated complaint by voice and calls her back when an official re-sends the money.
+Hisaab is a voice helpline in Hindi and English for rural job-guarantee workers under VB-G RAM G, the law that replaced MGNREGA. The worker gives a missed call, picks Hindi or English, says her problem in her own words, and hears why her wage is stuck and the one step that fixes it. The helpline then files a dated complaint by voice and calls her back when an official re-sends the money.
 
 Built for the Scaler × Wispr Flow "India Runs on Voice" hackathon, Round 2. Theme: public infrastructure and civic services.
 

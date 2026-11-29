@@ -24,7 +24,7 @@ store = Store(str(DATA_DIR / "mazdoori.db"))
 if store.is_empty():
     seed(store)
 
-app = FastAPI(title="Mazdoori Kahan")
+app = FastAPI(title="Hisaab")
 
 
 class TurnIn(BaseModel):

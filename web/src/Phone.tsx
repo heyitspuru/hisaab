@@ -183,7 +183,7 @@ const PAGE = {
     chip: "Hindi and English voice helpline · VB-G RAM G",
     h1: "Where are my wages?",
     h1b: "One call finds out.",
-    lede: "11.13 crore rural workers can't read their payment record. Mazdoori Kahan tells them, in Hindi or English, where the wage is stuck, files a dated complaint, and calls back when the money moves.",
+    lede: "11.13 crore rural workers can't read their payment record. Hisaab tells them, in Hindi or English, where the wage is stuck, files a dated complaint, and calls back when the money moves.",
     cta: "Try the call",
     cta2: "See the officials' view",
     journey: [
@@ -214,7 +214,7 @@ const PAGE = {
     chip: "हिंदी और अंग्रेज़ी आवाज़ हेल्पलाइन · वीबी-जी राम जी",
     h1: "मेरी मज़दूरी कहाँ है?",
     h1b: "एक कॉल में पता कीजिए।",
-    lede: "11.13 करोड़ ग्रामीण मज़दूर अपना भुगतान रिकॉर्ड नहीं पढ़ पाते। मज़दूरी कहाँ हिंदी या अंग्रेज़ी में बताता है कि पैसा कहाँ अटका है, बोलकर शिकायत लिखवाता है, और पैसा चलते ही वापस फ़ोन करता है।",
+    lede: "11.13 करोड़ ग्रामीण मज़दूर अपना भुगतान रिकॉर्ड नहीं पढ़ पाते। हिसाब हिंदी या अंग्रेज़ी में बताता है कि पैसा कहाँ अटका है, बोलकर शिकायत लिखवाता है, और पैसा चलते ही वापस फ़ोन करता है।",
     cta: "कॉल आज़माइए",
     cta2: "अधिकारियों का पन्ना",
     journey: [
@@ -848,8 +848,8 @@ export function Phone() {
       <header className="nav">
         <a className="brand" href="/">
           <Mark className="brand-mark" />
-          <b>Mazdoori Kahan?</b>
-          <span lang="hi">मज़दूरी कहाँ?</span>
+          <b>Hisaab</b>
+          <span lang="hi">हिसाब</span>
         </a>
         <nav className="nav-links">
           <a href="#try">{page.try}</a>
@@ -993,7 +993,7 @@ export function Phone() {
 
       <footer className="foot">
         <span className="foot-word" aria-hidden="true">
-          Mazdoori Kahan?
+          Hisaab
         </span>
         <p>{page.footer}</p>
       </footer>

@@ -108,7 +108,7 @@ export function Admin({ path }: { path: string }) {
         <div className="topbar-in">
           <a className="topbar-home" href="/admin" onClick={home}>
             <Mark className="topbar-mark" />
-            <span className="topbar-name">Mazdoori Kahan</span>
+            <span className="topbar-name">Hisaab</span>
             <span className="topbar-sub">Officials' dashboard</span>
           </a>
           <div className="topbar-end">

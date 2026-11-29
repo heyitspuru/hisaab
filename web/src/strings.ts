@@ -2,7 +2,7 @@ import type { Lang } from "./api";
 
 export const T = {
   hi: {
-    title: "मज़दूरी कहाँ?",
+    title: "हिसाब",
     homeLine: "बोलकर जानिए, पैसा कहाँ अटका है",
     call: "मिस्ड कॉल दें",
     callAgain: "फिर मिस्ड कॉल दें",
@@ -52,7 +52,7 @@ export const T = {
     unsupported: "बोलने के लिए Chrome या Edge खोलिए, या लिखिए",
   },
   en: {
-    title: "Mazdoori Kahan?",
+    title: "Hisaab",
     homeLine: "Find out by voice where your wage is stuck",
     call: "Give a missed call",
     callAgain: "Give a missed call again",
