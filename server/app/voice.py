@@ -1,4 +1,5 @@
 import base64
+import re
 import hashlib
 import json
 import os
@@ -13,8 +14,9 @@ from .demo import WORKERS
 SARVAM_URL = "https://api.sarvam.ai"
 STT_MODEL = "saaras:v4"
 TTS_MODEL = "bulbul:v4-flash"
-TTS_SPEAKER = "ritu_hi_customer_warm"
+TTS_VOICES = {"hi": ("hi-IN", "ritu_hi_customer_warm"), "en": ("en-IN", "neha_en_customer")}
 TTS_PACE = 0.95
+DEVANAGARI = re.compile("[\u0900-\u097f]")
 RATE_LIMIT = 20
 
 KEYTERMS = sorted({w.name_hi for w in WORKERS.values()} | {w.village_hi for w in WORKERS.values()}
@@ -42,13 +44,17 @@ def allow(client: str) -> bool:
     return True
 
 
-async def transcribe(key: str, audio: bytes, filename: str, content_type: str) -> str:
+def script_lang(text: str) -> str:
+    return "hi" if DEVANAGARI.search(text) else "en"
+
+
+async def transcribe(key: str, audio: bytes, filename: str, content_type: str, lang: str = "hi") -> str:
     async with httpx.AsyncClient(timeout=30) as client:
         resp = await client.post(
             f"{SARVAM_URL}/speech-to-text",
             headers={"api-subscription-key": key},
             files={"file": (filename, audio, content_type)},
-            data={"model": STT_MODEL, "mode": "transcribe", "language_code": "hi-IN",
+            data={"model": STT_MODEL, "mode": "transcribe", "language_code": TTS_VOICES[lang][0],
                   "keyterms": json.dumps(KEYTERMS, ensure_ascii=False)},
         )
     if resp.status_code != 200:
@@ -60,11 +66,12 @@ async def synthesize(key: str, text: str, cache_dir: Path) -> bytes:
     cached = cache_dir / f"{hashlib.sha1(text.encode()).hexdigest()}.mp3"
     if cached.exists():
         return cached.read_bytes()
+    language_code, speaker = TTS_VOICES[script_lang(text)]
     async with httpx.AsyncClient(timeout=30) as client:
         resp = await client.post(
             f"{SARVAM_URL}/text-to-speech",
             headers={"api-subscription-key": key},
-            json={"text": text, "language_code": "hi-IN", "model": TTS_MODEL, "speaker": TTS_SPEAKER,
+            json={"text": text, "language_code": language_code, "model": TTS_MODEL, "speaker": speaker,
                   "pace": TTS_PACE, "output_audio_codec": "mp3"},
         )
     if resp.status_code != 200:

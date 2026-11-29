@@ -18,7 +18,7 @@ from .models import (
     Step,
     Turn,
 )
-from .nlu import Intent, Understanding, alias_score, understand
+from .nlu import Intent, Understanding, alias_score, language_choice, understand
 
 NAME_MATCH = 0.8
 VILLAGE_MATCH = 0.8
@@ -47,11 +47,12 @@ class Store(Protocol):
 
 def start_call(call_id: str) -> CallSession:
     session = CallSession(id=call_id)
-    say(session, R.build(R.greeting, expect=Expect.YESNO))
+    say(session, R.language_menu())
     return session
 
 
 def say(s: CallSession, reply: Reply) -> Reply:
+    reply.lang = s.lang or "hi"
     s.turns.append(Turn(who="helpline", hi=reply.hi, en=reply.en, at=demo_now(), lines=reply.lines, card=reply.card))
     s.last = reply
     return reply
@@ -78,6 +79,9 @@ def take_turn(s: CallSession, seq: int, text: str | None, source: str, store: St
 
 
 def worker_turn(s: CallSession, u: Understanding, source: str) -> Turn:
+    if s.step == Step.LANGUAGE:
+        chosen = {"hi": "Hindi", "en": "English"}.get(language_choice(u.norm, u.digits) or "", "no language found")
+        return Turn(who="worker", hi=u.text, en=f"Understood: {chosen}", at=demo_now(), source=source, understood=chosen)
     if s.step == Step.VERIFY_PHONE:
         return Turn(who="worker", hi="•••• (फ़ोन के आख़िरी अंक)", en="last 4 phone digits (hidden)", at=demo_now(),
                     source=source, understood="phone digits given")
@@ -138,7 +142,8 @@ def on_silence(s: CallSession) -> Reply:
     if s.silences == 1:
         prefix = R.build(R.silence_prefix, expect=last.expect)
         return Reply(hi=f"{prefix.hi} {last.hi}", en=f"{prefix.en} {last.en}", lines=prefix.lines + last.lines,
-                     speech=prefix.speech + last.speech, expect=last.expect, input=last.input, card=last.card)
+                     speech=prefix.speech + last.speech, speech_en=prefix.speech_en + last.speech_en,
+                     expect=last.expect, input=last.input, card=last.card)
     mode = InputMode.KEYPAD if last.expect in (Expect.DIGITS, Expect.COMPLAINT_NO) else InputMode.TEXT
     return R.build(R.silence_fallback, expect=last.expect, input=mode)
 
@@ -166,6 +171,15 @@ def identify(norm: str) -> list[str]:
 def by_card(digits: str, among: list[str] | None = None) -> list[str]:
     pool = among if among is not None else list(WORKERS)
     return [wid for wid in pool if len(digits) >= 4 and WORKERS[wid].card_last4 == digits[-4:]]
+
+
+def on_language(s: CallSession, u: Understanding, store: Store) -> Reply:
+    chosen = language_choice(u.norm, u.digits)
+    if chosen:
+        s.lang = chosen
+        goto(s, Step.CONSENT)
+        return R.build(R.greeting, expect=Expect.YESNO)
+    return miss(s, R.language_again, R.language_again, InputMode.TEXT, Expect.LANG)
 
 
 def on_consent(s: CallSession, u: Understanding, store: Store) -> Reply:
@@ -400,6 +414,7 @@ def on_menu(s: CallSession, u: Understanding, store: Store) -> Reply:
 
 
 HANDLERS: dict[Step, Callable[[CallSession, Understanding, Store], Reply]] = {
+    Step.LANGUAGE: on_language,
     Step.CONSENT: on_consent,
     Step.PROBLEM: on_problem,
     Step.ASK_NAME: on_ask_name,

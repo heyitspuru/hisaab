@@ -115,24 +115,39 @@ def _phrases(*items: str) -> list[str]:
 
 
 _YES = _phrases("हाँ", "हां", "हा", "हाँजी", "जी", "जी हाँ", "ठीक", "ठीक है", "सही", "सही है", "बिल्कुल", "बिलकुल",
-                "ओके", "ok", "okay", "yes", "yeah", "haan", "han", "ha", "haa", "haanji", "ji", "theek", "thik",
+                "ओके", "ok", "okay", "yes", "yeah", "yep", "sure", "correct", "right", "it is me", "speaking",
+                "haan", "han", "ha", "haa", "haanji", "ji", "theek", "thik",
                 "sahi", "लिख दो", "लिखो", "लिख दीजिए", "लिख दीजिये", "लिखिए", "कर दो", "कर दीजिए", "दर्ज करो",
                 "दर्ज कर दो", "likh do", "kar do", "चलेगा", "ज़रूर", "जरूर", "zaroor", "हम्म")
 _NO = _phrases("नहीं", "नही", "ना", "मत", "गलत", "ग़लत", "नो", "no", "nahi", "nahin", "nai", "na", "galat",
-               "mat", "wrong")
+               "mat", "wrong", "nope", "not", "incorrect")
 _HUMAN = _phrases("इंसान", "इन्सान", "ऑपरेटर", "operator", "human", "insaan", "insan", "आदमी से बात",
                   "अधिकारी से बात", "किसी से बात", "व्यक्ति से बात", "मैडम से बात", "साहब से बात", "person",
                   "agent", "aadmi se baat", "kisi se baat")
 _REPEAT_ALONE = _phrases("समझ नहीं आया", "समझ नहीं आई", "समझ नहीं आ रहा", "क्या कहा", "क्या बोला", "repeat",
-                         "again", "phir se", "dobara", "फिर से", "दोबारा", "दुबारा", "एक बार और")
+                         "again", "pardon", "say again", "phir se", "dobara", "फिर से", "दोबारा", "दुबारा", "एक बार और")
 _REPEAT_VERB = _phrases("बोल", "बोलो", "बोलिए", "बोलिये", "बता", "बताओ", "बताइए", "सुना", "सुनाओ", "सुनाइए", "कहो",
                         "कहिए")
 _STATUS_NOUN = _phrases("शिकायत", "कंप्लेंट", "complaint", "shikayat", "शिकायत नंबर")
-_STATUS_ASK = _phrases("क्या हुआ", "स्थिति", "स्टेटस", "status", "नंबर", "number", "kya hua", "कहाँ तक", "कहां पहुंची")
+_STATUS_ASK = _phrases("क्या हुआ", "स्थिति", "स्टेटस", "status", "नंबर", "number", "kya hua", "कहाँ तक", "कहां पहुंची",
+                       "what happened")
 _WAGE = _phrases("पैसा", "पैसे", "मज़दूरी", "मजदूरी", "मजूरी", "पेमेंट", "भुगतान", "नहीं आया", "नहीं मिला", "paisa",
-                 "paise", "payment", "wage", "wages", "mazdoori", "majdoori", "salary", "रुपया", "रुपये")
+                 "paise", "payment", "wage", "wages", "money", "paid", "mazdoori", "majdoori", "salary", "रुपया",
+                 "रुपये")
 _GOODBYE = _phrases("बस", "धन्यवाद", "शुक्रिया", "bye", "thank you", "thanks", "dhanyavad", "shukriya",
-                    "कुछ नहीं", "और कुछ नहीं", "kuch nahi")
+                    "कुछ नहीं", "और कुछ नहीं", "kuch nahi", "that's all", "thats all", "nothing else", "goodbye")
+
+
+_HINDI = _phrases("हिंदी", "हिन्दी", "hindi", "हिंदी में")
+_ENGLISH = _phrases("english", "इंग्लिश", "इंगलिश", "अंग्रेजी", "अंग्रेज़ी", "angrezi", "inglish")
+
+
+def language_choice(norm: str, digits: str) -> str | None:
+    if has(norm, _ENGLISH) or digits == "2":
+        return "en"
+    if has(norm, _HINDI) or digits == "1":
+        return "hi"
+    return None
 
 
 def has(norm: str, phrases: list[str]) -> bool:

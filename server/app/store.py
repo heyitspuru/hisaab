@@ -73,6 +73,7 @@ class Store:
         complaint = Complaint(
             no=f"MK-{seq}",
             worker_id=draft.worker_id,
+            lang=session.lang or "hi",
             filed_on=filed_on,
             draft=draft.model_copy(deep=True),
             call_id=session.id,

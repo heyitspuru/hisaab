@@ -1,3 +1,4 @@
+import re
 from collections.abc import Callable
 from datetime import date
 
@@ -59,6 +60,21 @@ class Speech(Display):
 DISPLAY, SPEECH = Display(), Speech()
 
 
+EN_MONTHS = dict(zip(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], MONTHS_EN))
+
+
+def en_speech(text: str) -> str:
+    def money(m: re.Match) -> str:
+        rupees, _, paise = m.group(1).replace(",", "").partition(".")
+        spoken = f"{int(rupees):,} rupees"
+        return f"{spoken} {int(paise)} paise" if paise and int(paise) else spoken
+
+    text = re.sub(r"₹([\d,]+(?:\.\d+)?)", money, text)
+    text = re.sub(r"\b([A-Z]{2})-(\d+)\b", lambda m: " ".join(m.group(1)) + ", " + " ".join(m.group(2)), text)
+    return re.sub(r"\b(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b",
+                  lambda m: f"{m.group(1)} {EN_MONTHS[m.group(2)]}", text)
+
+
 def build(template: Callable[..., Lines], *args, expect: Expect, input: InputMode = InputMode.VOICE,
           end: bool = False, card: dict | None = None) -> Reply:
     shown = template(DISPLAY, *args)
@@ -68,11 +84,24 @@ def build(template: Callable[..., Lines], *args, expect: Expect, input: InputMod
         en=" ".join(en for _, en in shown),
         lines=[Line(hi=hi, en=en) for hi, en in shown],
         speech=[hi for hi, _ in spoken],
+        speech_en=[en_speech(en) for _, en in shown],
         expect=expect,
         input=input,
         end=end,
         card=card,
     )
+
+
+def language_menu() -> Reply:
+    hi = "नमस्ते! हिंदी में बात करने के लिए 'हिंदी' बोलिए, या एक दबाइए।"
+    en = "For English, say 'English', or press 2."
+    both = [hi, en]
+    return Reply(hi=hi, en=en, lines=[Line(hi=hi, en=en)], speech=both, speech_en=both, expect=Expect.LANG)
+
+
+def language_again(f) -> Lines:
+    return [("माफ़ कीजिए, समझ नहीं आया। हिंदी के लिए एक, अंग्रेज़ी के लिए दो।",
+             "Sorry, I did not get that. Press 1 for Hindi or 2 for English.")]
 
 
 TRACK = [("काम", "Work done"), ("आदेश", "Payment order"), ("बैंक", "Sent to bank"), ("खाता", "In account")]

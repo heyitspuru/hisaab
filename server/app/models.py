@@ -6,6 +6,7 @@ from pydantic import BaseModel
 
 
 class Expect(StrEnum):
+    LANG = "lang"
     YESNO = "yesno"
     FREE = "free"
     NAME = "name"
@@ -25,11 +26,16 @@ class Line(BaseModel):
     en: str
 
 
+Lang = Literal["hi", "en"]
+
+
 class Reply(BaseModel):
     hi: str
     en: str
     lines: list[Line]
     speech: list[str]
+    speech_en: list[str] = []
+    lang: Lang = "hi"
     expect: Expect
     input: InputMode = InputMode.VOICE
     end: bool = False
@@ -37,6 +43,7 @@ class Reply(BaseModel):
 
 
 class Step(StrEnum):
+    LANGUAGE = "language"
     CONSENT = "consent"
     PROBLEM = "problem"
     ASK_NAME = "ask_name"
@@ -111,6 +118,7 @@ class Event(BaseModel):
 class Complaint(BaseModel):
     no: str
     worker_id: str
+    lang: Lang = "hi"
     filed_on: date
     state: ComplaintState = ComplaintState.FILED
     draft: Draft
@@ -122,7 +130,8 @@ class Complaint(BaseModel):
 
 class CallSession(BaseModel):
     id: str
-    step: Step = Step.CONSENT
+    lang: Lang | None = None
+    step: Step = Step.LANGUAGE
     seq: int = 0
     misses: int = 0
     silences: int = 0

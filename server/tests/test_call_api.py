@@ -1,10 +1,12 @@
 class Call:
-    def __init__(self, client):
+    def __init__(self, client, language="हिंदी"):
         self.client = client
         first = client.post("/api/calls").json()
         self.id = first["id"]
         self.seq = 0
         self.state = first
+        if language:
+            self.say(language)
 
     def say(self, text, source="voice"):
         self.seq += 1
@@ -158,6 +160,35 @@ def test_retrying_a_turn_after_a_network_failure_does_not_repeat_its_effect(clie
     assert retried["reply"] == other.state["reply"]
     assert [r["no"] for r in client.get("/api/admin/complaints").json()["complaints"]].count("MK-1004") == 1
     assert len(client.get("/api/admin/complaints").json()["complaints"]) == 4
+
+
+def test_call_starts_with_a_language_choice_and_runs_in_english(client):
+    call = Call(client, language=None)
+    menu = call.state["reply"]
+    assert menu["expect"] == "lang" and "हिंदी" in menu["hi"] and "English" in menu["en"]
+    assert call.say("English")["lang"] == "en"
+    assert "computer assistant" in call.state["reply"]["en"]
+    call.say("yes")
+    call.say("my October wages for ten days of pond digging did not come")
+    assert "Kamla Devi" in call.say("Kamla Devi, Khairpur")["en"]
+    diagnosis = call.say("four eight two six")
+    assert diagnosis["lang"] == "en"
+    assert "3,600 rupees" in " ".join(diagnosis["speech_en"])
+    assert "43 rupees 20 paise" in " ".join(diagnosis["speech_en"])
+    assert "10 days" in call.say("yes")["en"]
+    assert "Corrected: now 12 days" in call.say("no, twelve days")["en"]
+    ack = call.say("yes")
+    assert "M K, 1 0 0 4" in " ".join(ack["speech_en"])
+    call.say("yes")
+    client.post("/api/admin/complaints/MK-1004/actions", json={"action": "payment_resent"})
+    ringing = client.get("/api/phone/DEMO-UP-BSR-005-0142/ringing").json()["callback"]
+    assert client.post(f"/api/callbacks/{ringing['id']}/answer").json()["ask"]["lang"] == "en"
+
+
+def test_language_menu_accepts_keypad_digits(client):
+    call = Call(client, language=None)
+    assert call.say("1", source="keypad")["lang"] == "hi"
+    assert "कंप्यूटर सहायक" in call.state["reply"]["hi"]
 
 
 def test_saying_no_to_consent_ends_the_call_without_records(client):

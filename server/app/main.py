@@ -3,7 +3,7 @@ import uuid
 from pathlib import Path
 from typing import Literal
 
-from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
@@ -128,6 +128,7 @@ def answer_callback(callback_id: int) -> dict:
         if callback["state"] == "ringing":
             store.set_callback_state(callback_id, "answered")
         ask = R.build(R.callback_ask, worker, expect=Expect.YESNO)
+        ask.lang = complaint.lang
         return {"ask": ask.model_dump(), "complaint_no": complaint.no}
 
 
@@ -146,6 +147,7 @@ def callback_heard(callback_id: int, body: HeardIn) -> dict:
         else:
             reply = R.build(R.callback_other, expect=Expect.NONE, end=True)
             note = "Someone else answered the callback; no details were shared"
+        reply.lang = complaint.lang
         heard = any(e.kind.startswith("callback_heard") and e.at >= callback["created_at"] for e in complaint.timeline)
         if not heard:
             complaint.timeline.append(Event(at=demo_now(), kind=f"callback_heard_{body.by}", note=note))
@@ -221,7 +223,7 @@ def admin_reset() -> dict:
 
 
 @app.post("/api/stt")
-async def speech_to_text(request: Request, file: UploadFile = File(...)) -> dict:
+async def speech_to_text(request: Request, file: UploadFile = File(...), lang: Literal["hi", "en"] = Form("hi")) -> dict:
     key = voice.sarvam_key()
     if key is None:
         raise HTTPException(503, "SARVAM_API_KEY not set")
@@ -229,7 +231,7 @@ async def speech_to_text(request: Request, file: UploadFile = File(...)) -> dict
         raise HTTPException(429, "too many requests")
     audio = await file.read()
     try:
-        text = await voice.transcribe(key, audio, file.filename or "speech.webm", file.content_type or "audio/webm")
+        text = await voice.transcribe(key, audio, file.filename or "speech.webm", file.content_type or "audio/webm", lang)
     except voice.VoiceError as err:
         raise HTTPException(502, str(err)) from err
     return {"text": text}
