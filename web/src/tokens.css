@@ -51,8 +51,8 @@
   --go-glass: rgb(227 246 230 / 0.12);
   --lift: 0 0.75rem 1.5rem -0.75rem rgb(24 23 30 / 0.28), 0 0.125rem 0.25rem rgb(24 23 30 / 0.08);
 
-  --font-hi: "Noto Sans Devanagari", system-ui, sans-serif;
-  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Devanagari", sans-serif;
+  --font-hi: "Anek Latin Variable", "Anek Devanagari Variable", system-ui, sans-serif;
+  --font-ui: "Anek Latin Variable", "Anek Devanagari Variable", system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --text-xs: 0.75rem;
   --text-s: 0.8125rem;
