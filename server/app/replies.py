@@ -128,9 +128,10 @@ def wage_card(p: Payment, resent: bool = False) -> dict:
     for i, ((label_hi, label_en), d) in enumerate(zip(TRACK, dates)):
         status = "done" if i < at else state if i == at else "todo"
         when = date_display(d) if d and status != "todo" else ""
+        when_en = date_en(d) if d and status != "todo" else ""
         if resent and i == 2:
-            status, when = "done", "आज फिर"
-        stops.append({"hi": label_hi, "en": label_en, "date": when, "state": status})
+            status, when, when_en = "done", "आज फिर", "again today"
+        stops.append({"hi": label_hi, "en": label_en, "date": when, "date_en": when_en, "state": status})
     return {
         "kind": "wage",
         "amount": money_display(p.amount),
@@ -171,7 +172,9 @@ def status_card(w: Worker, c: Complaint) -> dict:
         "kind": "status",
         "no": c.no,
         "name": w.name_hi,
+        "name_en": w.name_en,
         "filed": date_display(c.filed_on),
+        "filed_en": date_en(c.filed_on),
         "escalated": "yes" if escalated else "",
         "steps": [{"hi": hi, "en": en, "state": "done" if i <= reached else "todo"} for i, (hi, en) in enumerate(steps)],
     }
@@ -182,10 +185,13 @@ def acknowledgement_card(w: Worker, c: Complaint) -> dict:
         "kind": "receipt",
         "no": c.no,
         "date": date_display(c.filed_on, year=True),
+        "date_en": date_en(c.filed_on, year=True),
         "officer": f"कार्यक्रम अधिकारी, {w.block_hi} ब्लॉक",
         "officer_en": f"Programme Officer, {w.block_en} block",
         "enquiry": date_display(enquiry_due(c.filed_on)),
+        "enquiry_en": date_en(enquiry_due(c.filed_on)),
         "resolution": date_display(resolution_due(c.filed_on)),
+        "resolution_en": date_en(resolution_due(c.filed_on)),
     }
 
 
@@ -214,17 +220,16 @@ def problem_heard(f, month: int | None, days: int | None, work: tuple[str, str] 
     bits_hi, bits_en = [], []
     if days:
         bits_hi.append(f"{f.num(days)} दिन")
-        bits_en.append(f"{days} days")
+        bits_en.append(f"for {days} days")
     if work:
         bits_hi.append(work[0])
-        bits_en.insert(0, work[1])
+        bits_en.append(f"of {work[1]}" if days else f"for {work[1]}")
     if month:
         bits_hi.insert(0, f"{MONTHS_HI[month - 1]} में" if bits_hi else MONTHS_HI[month - 1])
-        bits_en.append(f"in {MONTHS_EN[month - 1]}" if len(bits_en) else MONTHS_EN[month - 1])
+        bits_en.append(f"in {MONTHS_EN[month - 1]}")
     lines: Lines = []
     if bits_hi:
-        lines.append((f"समझ गई: {' '.join(bits_hi)} का पैसा नहीं आया।",
-                      f"Understood: wages not received for {', '.join(bits_en)}."))
+        lines.append((f"समझ गई: {' '.join(bits_hi)} का पैसा नहीं आया।", f"So your wages {' '.join(bits_en)} have not come."))
     else:
         lines.append(("ठीक है, मैं आपका रिकॉर्ड देखती हूँ।", "All right, I will look up your record."))
     lines.append(("अपना नाम और गाँव बताइए।", "Please tell me your name and village."))
@@ -294,7 +299,7 @@ def handover_lines(f) -> Lines:
     return [
         ("मैं आपकी बात हमारे साथी तक पहुँचा रही हूँ। वे इसी नंबर पर आपको फ़ोन करेंगे।",
          "I am passing your call to a colleague. They will call you back on this number."),
-        ("अब तक की पूरी बात उनके पास होगी। नमस्ते।", "They will have everything said so far. Goodbye."),
+        ("अब तक की पूरी बात उनके पास होगी। नमस्ते।", "They will know everything you have told me. Goodbye."),
     ]
 
 
@@ -304,7 +309,7 @@ def handover(f) -> Lines:
 
 def compensation_line(f, amount: float) -> tuple[str, str]:
     return (f"क़ानून के हिसाब से {f.money(amount)} मुआवज़ा बनता है; मैंने इसे आपकी शिकायत में जोड़ दिया है।",
-            f"By law, {money_display(amount)} compensation is due; I have added it to your complaint.")
+            f"By law, you are also owed {money_display(amount)} in compensation. I have added it to your complaint.")
 
 
 def diagnosis_core(f, w: Worker, p: Payment) -> Lines:
@@ -344,7 +349,7 @@ def diagnosis_core(f, w: Worker, p: Payment) -> Lines:
 
 
 def diagnosis_offer(f, w: Worker, p: Payment) -> Lines:
-    return [*diagnosis_core(f, w, p), ("शिकायत लिख दूँ?", "Shall I write the complaint?")]
+    return [*diagnosis_core(f, w, p), ("शिकायत लिख दूँ?", "Shall I file a complaint for you?")]
 
 
 def diagnosis_credited(f, w: Worker, p: Payment) -> Lines:
@@ -373,7 +378,7 @@ def yesno_fallback(f) -> Lines:
 
 
 def not_filed(f) -> Lines:
-    return [("ठीक है, शिकायत नहीं लिखी।", "All right, no complaint was written."), *menu_prompt(f)]
+    return [("ठीक है, शिकायत नहीं लिखी।", "All right, I have not filed a complaint."), *menu_prompt(f)]
 
 
 def draft_lines(f, w: Worker, p: Payment, d: Draft) -> Lines:
@@ -398,7 +403,7 @@ def readback(f, w: Worker, p: Payment, d: Draft) -> Lines:
 
 def ask_correction(f) -> Lines:
     return [("क्या ग़लत है? जैसे: 'दस दिन' या 'महीना सितंबर' बोलिए।",
-             "What is wrong? Say for example 'ten days' or 'month September'.")]
+             "What is wrong? For example, say 'ten days' or 'month September'.")]
 
 
 def correction_again(f) -> Lines:
@@ -478,7 +483,7 @@ def status_lines(f, c: Complaint) -> Lines:
         return [("शिकायत का समाधान हो गया है।", "The complaint has been resolved.")]
     if c.state == ComplaintState.RESENT and c.resent_on:
         return [(f"आपका पैसा {f.date(c.resent_on)} को भेजा गया है। पासबुक या बैंक मित्र से देख लीजिए।",
-                 f"Your payment was sent on {date_en(c.resent_on)}. Check your passbook or with the bank mitra.")]
+                 f"Your payment was sent on {date_en(c.resent_on)}. Check your passbook, or ask your bank mitra.")]
     if DEMO_TODAY > res:
         return [("पंद्रह दिन बीत गए और समाधान नहीं हुआ, इसलिए नियम के हिसाब से शिकायत अब ज़िला स्तर पर जाएगी।",
                  "15 days have passed without resolution, so under the rules it now goes to the district level.")]
@@ -528,12 +533,12 @@ def callback_ask(f, w: Worker) -> Lines:
 
 
 def callback_message(f, w: Worker, p: Payment, c: Complaint) -> Lines:
-    again = "दोबारा " if p.code.stage == Stage.RETURNED else ""
+    again, again_en = ("दोबारा ", " again") if p.code.stage == Stage.RETURNED else ("", "")
     return [
         (f"{w.name_hi} जी, आपकी शिकायत नंबर {f.code(c.no)} पर ब्लॉक ऑफ़िस ने आपके {f.money(p.amount)} आज {again}भेज दिए हैं।",
-         f"{w.name_en} ji, on your complaint {c.no}, the block office sent your {money_display(p.amount)} today."),
+         f"{w.name_en} ji, about your complaint {c.no}: the block office sent your {money_display(p.amount)}{again_en} today."),
         ("कुछ दिनों में पासबुक या बैंक मित्र से पैसा देख लीजिए।",
-         "Check your passbook or with the bank mitra in a few days."),
+         "In a few days, check your passbook or ask your bank mitra."),
         ("पैसा न आए, तो फिर मिस्ड कॉल दीजिए। धन्यवाद।", "If it does not arrive, give us a missed call again. Thank you."),
     ]
 

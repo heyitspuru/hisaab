@@ -1,3 +1,6 @@
+import re
+
+
 class Call:
     def __init__(self, client, language="हिंदी"):
         self.client = client
@@ -175,6 +178,8 @@ def test_call_starts_with_a_language_choice_and_runs_in_english(client):
     assert diagnosis["lang"] == "en"
     assert "3,600 rupees" in " ".join(diagnosis["speech_en"])
     assert "43 rupees 20 paise" in " ".join(diagnosis["speech_en"])
+    said = [turn["hi"] for turn in call.state["turns"] if turn["who"] == "worker"]
+    assert not any(re.search("[\u0900-\u097f]", line) for line in said)
     assert "10 days" in call.say("yes")["en"]
     assert "Corrected: now 12 days" in call.say("no, twelve days")["en"]
     ack = call.say("yes")

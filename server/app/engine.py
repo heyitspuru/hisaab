@@ -83,8 +83,9 @@ def worker_turn(s: CallSession, u: Understanding, source: str) -> Turn:
         chosen = {"hi": "Hindi", "en": "English"}.get(language_choice(u.norm, u.digits) or "", "no language found")
         return Turn(who="worker", hi=u.text, en=f"Understood: {chosen}", at=demo_now(), source=source, understood=chosen)
     if s.step == Step.VERIFY_PHONE:
-        return Turn(who="worker", hi="•••• (फ़ोन के आख़िरी अंक)", en="last 4 phone digits (hidden)", at=demo_now(),
-                    source=source, understood="phone digits given")
+        hidden = "•••• (last phone digits)" if s.lang == "en" else "•••• (फ़ोन के आख़िरी अंक)"
+        return Turn(who="worker", hi=hidden, en="last 4 phone digits (hidden)", at=demo_now(), source=source,
+                    understood="phone digits given")
     shown = [i for i in u.intents if s.last and s.last.expect == Expect.YESNO or i not in (Intent.YES, Intent.NO)]
     parts = sorted(INTENT_EN[i] for i in shown)
     if u.month:

@@ -44,6 +44,7 @@ class SpeakIn(BaseModel):
 def call_view(s: CallSession) -> dict:
     return {
         "id": s.id,
+        "lang": s.lang,
         "step": s.step.value,
         "seq": s.seq,
         "reply": s.last.model_dump() if s.last else None,
