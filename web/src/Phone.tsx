@@ -144,11 +144,23 @@ function ReceiptView({ card }: { card: ReceiptCard }) {
       <span className="stamp" aria-hidden="true">
         प्राप्त<small>RECEIVED</small>
       </span>
-      <p className="receipt-title">शिकायत नंबर</p>
-      <p className="receipt-no">{card.no}</p>
-      <p className="receipt-meta">
-        {card.date} · {card.officer}
+      <p className="receipt-head">
+        <span className="receipt-check">
+          <TickIcon />
+        </span>
+        <span>
+          शिकायत दर्ज
+          <span className="receipt-date">{card.date}</span>
+        </span>
       </p>
+      <p className="tiles" aria-label={card.no}>
+        {card.no.split("").map((ch, i) => (
+          <span key={i} className={ch === "-" ? "tile-gap" : "tile"}>
+            {ch === "-" ? "" : ch}
+          </span>
+        ))}
+      </p>
+      <p className="receipt-meta">{card.officer}</p>
       <ol className="due">
         <li className="due-done">
           <span className="due-mark" />
@@ -267,9 +279,14 @@ function Notice({ banner, onRetry }: { banner: Banner; onRetry?: () => void }) {
 
 function TranscriptSheet({ bubbles, onClose }: { bubbles: Bubble[]; onClose: () => void }) {
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => end.current?.scrollIntoView({ block: "end" }), []);
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "end" });
+  }, []);
   return (
-    <div className="sheet" role="dialog" aria-label="Conversation">
+    <>
+      <div className="sheet-backdrop" onClick={onClose} />
+      <div className="sheet" role="dialog" aria-label="Conversation">
+      <span className="sheet-handle" />
       <div className="sheet-head">
         <strong>
           बातचीत <span>Conversation</span>
@@ -287,7 +304,8 @@ function TranscriptSheet({ bubbles, onClose }: { bubbles: Bubble[]; onClose: () 
         ))}
         <div ref={end} />
       </div>
-    </div>
+      </div>
+    </>
   );
 }
 
@@ -352,6 +370,7 @@ export function Phone() {
   const seqRef = useRef(0);
   const holdStart = useRef(0);
   const callIdRef = useRef<string | null>(null);
+  const startedAt = useRef(0);
 
   const canSpeak = !micDenied && (sarvam ? recorderSupported : recognitionSupported);
 
@@ -391,8 +410,9 @@ export function Phone() {
 
   useEffect(() => {
     if (mode !== "call" && mode !== "callback") return;
+    startedAt.current = performance.now();
     setSeconds(0);
-    const timer = window.setInterval(() => setSeconds((s) => s + 1), 1000);
+    const timer = window.setInterval(() => setSeconds(Math.round((performance.now() - startedAt.current) / 1000)), 1000);
     return () => window.clearInterval(timer);
   }, [mode]);
 
@@ -460,10 +480,10 @@ export function Phone() {
     setPanel("none");
     setSheet(false);
     setAskWho(false);
-    setLastLength(seconds);
+    setLastLength(Math.round((performance.now() - startedAt.current) / 1000));
     writeStore("session", CALL_KEY, null);
     setMode("ended");
-  }, [player, seconds]);
+  }, [player]);
 
   const applyView = useCallback(
     (view: CallView) => {
@@ -677,7 +697,9 @@ export function Phone() {
   const receipt = bubbles.map((b) => b.card).find((c): c is ReceiptCard => c?.kind === "receipt");
   const card = reply?.card ?? (receipt && inCall ? receipt : null);
   const lines = reply?.lines ?? [];
-  const caption = lines[Math.min(segment, lines.length - 1)];
+  const at = Math.min(segment, lines.length - 1);
+  const caption = lines[at];
+  const previous = at > 0 ? lines[at - 1] : undefined;
   const lastWorker = [...bubbles].reverse().find((b) => b.who === "worker");
   const orb: OrbState = listening ? "listen" : busy ? "think" : speaking ? "speak" : "idle";
 
@@ -689,21 +711,21 @@ export function Phone() {
             <HomeArt />
             <div className="home-copy">
               <h1>मज़दूरी कहाँ?</h1>
-              <p className="home-line">आपकी मज़दूरी कहाँ अटकी है, बोलकर जानिए।</p>
-              <p className="home-en">Find out where your wage is stuck, by voice.</p>
+              <p className="home-line">बोलकर जानिए, पैसा कहाँ अटका है</p>
+              <p className="home-en">Find out by voice where your wage is stuck</p>
             </div>
             {banner && <Notice banner={banner} />}
             <div className="home-cta">
               <button className="call-button" onClick={giveMissedCall}>
                 <PhoneIcon /> मिस्ड कॉल दें
               </button>
-              <p className="home-free">₹0 · कॉल अपने-आप कटेगी, हम वापस फ़ोन करेंगे</p>
+              <p className="home-free">₹0 · हम वापस फ़ोन करेंगे</p>
             </div>
           </div>
         )}
 
         {(mode === "dialing" || mode === "missed") && (
-          <div className="screen night center">
+          <div className="screen callscreen center">
             <Orb state="think" size="small" />
             <h2>मज़दूरी कहाँ?</h2>
             <p className="night-sub">{mode === "dialing" ? "कॉल लग रही है…" : "मिस्ड कॉल चली गई · ₹0"}</p>
@@ -711,7 +733,7 @@ export function Phone() {
         )}
 
         {(mode === "incoming" || mode === "callback_ringing") && (
-          <div className="screen night incoming">
+          <div className="screen callscreen incoming">
             <div className="incoming-top">
               <p className="night-sub">{mode === "incoming" ? "वापस फ़ोन आ रहा है" : `शिकायत ${callback?.complaint_no ?? ""} पर ख़बर`}</p>
               <h2>मज़दूरी कहाँ?</h2>
@@ -731,34 +753,22 @@ export function Phone() {
         )}
 
         {(mode === "call" || mode === "callback") && (
-          <div className="screen night call">
+          <div className="screen callscreen call">
             <header className="call-top">
-              <span className="call-who">
+              <span className="call-pill">
                 <Mark className="call-mark" />
-                <strong>मज़दूरी कहाँ?</strong>
+                मज़दूरी कहाँ?
                 <span className="call-time">{clock(seconds)}</span>
               </span>
-              <button className="ghost" onClick={() => setSheet(true)} aria-label="Conversation">
-                <ListIcon />
-                <span>बातचीत</span>
-              </button>
-              <button className="hangup" onClick={endCall} aria-label="End call">
-                <HangUpIcon />
-              </button>
             </header>
 
             {banner && <Notice banner={banner} onRetry={failed ? () => void deliver(failed) : undefined} />}
 
             <div className={card ? "stage stage-card" : "stage"}>
-              {(listening || lastWorker) && (
-                <p className={listening ? "you live" : "you"}>
-                  <span className="you-label">आप</span>
-                  {listening ? interim || "सुन रही हूँ…" : lastWorker?.hi}
-                </p>
-              )}
               <Orb state={orb} size={card ? "small" : "large"} />
               {caption && (
                 <div className="caption" key={`${reply?.hi}-${segment}`}>
+                  {!card && previous && <p className="caption-prev">{previous.hi}</p>}
                   <p className="caption-hi">{caption.hi}</p>
                   <p className="caption-en">{caption.en}</p>
                 </div>
@@ -771,10 +781,16 @@ export function Phone() {
               </div>
             )}
 
+            {(listening || lastWorker) && (
+              <p className={listening ? "her live" : "her"} key={listening ? "live" : lastWorker?.hi}>
+                “{listening ? interim || "…" : lastWorker?.hi}”
+              </p>
+            )}
+
             <div className="dock">
               {mode === "callback" && askWho && (
                 <div className="quick">
-                  <button onClick={() => void whoAnswered("worker")}>
+                  <button className="quick-yes" onClick={() => void whoAnswered("worker")}>
                     <TickIcon /> हाँ, मैं हूँ
                   </button>
                   <button onClick={() => void whoAnswered("other")}>
@@ -784,7 +800,7 @@ export function Phone() {
               )}
               {yesNo && (
                 <div className="quick">
-                  <button onClick={() => send("हाँ", "typed")}>
+                  <button className="quick-yes" onClick={() => send("हाँ", "typed")}>
                     <TickIcon /> हाँ
                   </button>
                   <button onClick={() => send("नहीं", "typed")}>
@@ -828,35 +844,47 @@ export function Phone() {
                 </div>
               )}
               {inCall && (
-                <div className="dock-row">
-                  <button className={panel === "text" ? "tool on" : "tool"} onClick={() => setPanel(panel === "text" ? "none" : "text")}>
-                    <KeyboardIcon />
-                    <span>लिखें</span>
+                <div className="chips">
+                  <button className={panel === "text" ? "chip-btn on" : "chip-btn"} onClick={() => setPanel(panel === "text" ? "none" : "text")}>
+                    <KeyboardIcon /> लिखें
                   </button>
-                  <button className={panel === "keypad" ? "tool on" : "tool"} onClick={() => setPanel(panel === "keypad" ? "none" : "keypad")}>
-                    <KeypadIcon />
-                    <span>नंबर</span>
+                  <button className={panel === "keypad" ? "chip-btn on" : "chip-btn"} onClick={() => setPanel(panel === "keypad" ? "none" : "keypad")}>
+                    <KeypadIcon /> नंबर
                   </button>
-                  <button
-                    className={`talk${listening ? " listening" : ""}`}
-                    onPointerDown={onTalkDown}
-                    onPointerUp={onTalkUp}
-                    disabled={!canSpeak || busy}
-                    aria-label="बोलिए, press to speak"
-                  >
-                    <SpeakIcon />
-                    <span>{listening ? "सुन रही हूँ" : "बोलिए"}</span>
+                  <button className="chip-btn" onClick={() => reply && void speak(reply)}>
+                    <RepeatIcon /> फिर सुनें
                   </button>
-                  <button className="tool" onClick={() => reply && void speak(reply)}>
-                    <RepeatIcon />
-                    <span>फिर सुनें</span>
-                  </button>
-                  <button className="tool" onClick={() => send("इंसान से बात", "typed")}>
-                    <PersonIcon />
-                    <span>इंसान</span>
+                  <button className="chip-btn" onClick={() => send("इंसान से बात", "typed")}>
+                    <PersonIcon /> इंसान
                   </button>
                 </div>
               )}
+              <div className="dock-row">
+                <button className="side-btn" onClick={() => setSheet(true)} aria-label="Conversation">
+                  <ListIcon />
+                  <span>बातचीत</span>
+                </button>
+                {inCall ? (
+                  <div className="talk-wrap">
+                    <button
+                      className={`talk${listening ? " listening" : ""}`}
+                      onPointerDown={onTalkDown}
+                      onPointerUp={onTalkUp}
+                      disabled={!canSpeak || busy}
+                      aria-label="बोलिए, press to speak"
+                    >
+                      <SpeakIcon />
+                    </button>
+                    <span className="talk-label">{listening ? "सुन रही हूँ" : busy ? "सोच रही हूँ" : speaking ? "बीच में बोलें" : "दबाकर बोलिए"}</span>
+                  </div>
+                ) : (
+                  <span />
+                )}
+                <button className="side-btn end" onClick={endCall} aria-label="End call">
+                  <HangUpIcon />
+                  <span>काटें</span>
+                </button>
+              </div>
               {inCall && !canSpeak && !micDenied && (
                 <Notice banner={{ kind: "unsupported", text: "बोलने के लिए Chrome या Edge खोलिए, या लिखिए", en: "Open Chrome or Edge to speak, or type" }} />
               )}

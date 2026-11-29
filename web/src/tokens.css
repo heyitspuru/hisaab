@@ -35,7 +35,8 @@
   --night-2: #1b1a24;
   --night-line: rgb(255 255 255 / 0.12);
   --phone-shadow: 0 2.5rem 5rem -2rem rgb(24 23 30 / 0.45);
-  --sheet-shadow: 0 -1rem 2.5rem rgb(0 0 0 / 0.35);
+  --sheet-shadow: 0 -1rem 2.5rem rgb(24 23 30 / 0.18);
+  --sheet-dim: rgb(24 23 30 / 0.32);
   --warn-glass: rgb(252 239 212 / 0.14);
   --stop-glass: rgb(255 235 232 / 0.14);
   --go-glass: rgb(227 246 230 / 0.12);
