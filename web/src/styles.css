@@ -22,6 +22,10 @@
   --off-bg: #fde8e6;
   --off-ink: #93261d;
   --shadow: 0 1.5rem 3rem -1.5rem rgb(20 24 31 / 0.45);
+  --halo: rgb(255 255 255 / 0.12);
+  --ring-glow: rgb(255 255 255 / 0.35);
+  --ring-clear: rgb(255 255 255 / 0);
+  --listen-glow: rgb(179 38 30 / 0.2);
 
   --a-bg: #ffffff;
   --a-panel: #f6f6f7;
@@ -258,7 +262,7 @@ a {
   width: 6rem;
   height: 6rem;
   border-radius: 50%;
-  background: rgb(255 255 255 / 0.12);
+  background: var(--halo);
   font-size: 2.75rem;
 }
 
@@ -269,10 +273,10 @@ a {
 @keyframes ring {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgb(255 255 255 / 0.35);
+    box-shadow: 0 0 0 0 var(--ring-glow);
   }
   50% {
-    box-shadow: 0 0 0 1.5rem rgb(255 255 255 / 0);
+    box-shadow: 0 0 0 1.5rem var(--ring-clear);
   }
 }
 
@@ -727,7 +731,7 @@ a {
 
 @keyframes listen {
   50% {
-    box-shadow: 0 0 0 0.75rem rgb(179 38 30 / 0.2);
+    box-shadow: 0 0 0 0.75rem var(--listen-glow);
   }
 }
 
