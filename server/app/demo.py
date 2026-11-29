@@ -129,10 +129,10 @@ WORKERS: dict[str, Worker] = {w.id: w for w in [
 ]}
 
 POND = ("तालाब खुदाई", "pond digging")
-ROAD = ("सड़क का काम", "road work")
-DRAIN = ("नाली का काम", "drain work")
+ROAD = ("सड़क निर्माण", "road construction")
+DRAIN = ("नाली निर्माण", "drain construction")
 BUND = ("मेड़बंदी", "field bunding")
-PLANT = ("पौधे लगाना", "tree planting")
+PLANT = ("पौधारोपण", "tree planting")
 
 BARODA = ("बड़ौदा यूपी बैंक", "Baroda UP Bank")
 PNB = ("पंजाब नेशनल बैंक", "Punjab National Bank")

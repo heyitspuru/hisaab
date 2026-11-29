@@ -99,13 +99,13 @@ _DAY_WORDS = {normalize(w) for w in ["दिन", "दिनों", "दिन�
 
 WORK_TYPES: list[tuple[list[str], str, str]] = [
     (["तालाब", "तलाब", "पोखर", "पोखरा", "पोखरी", "pond", "talab", "taalab", "pokhar"], "तालाब खुदाई", "pond digging"),
-    (["सड़क", "खड़ंजा", "रोड", "sadak", "road"], "सड़क का काम", "road work"),
-    (["नाली", "नाला", "naali", "nali", "drain"], "नाली का काम", "drain work"),
+    (["सड़क", "खड़ंजा", "रोड", "sadak", "road"], "सड़क निर्माण", "road construction"),
+    (["नाली", "नाला", "naali", "nali", "drain"], "नाली निर्माण", "drain construction"),
     (["मेड़", "मेड़बंदी", "मेढ़", "bund", "med"], "मेड़बंदी", "field bunding"),
-    (["पौधा", "पौधे", "वृक्षारोपण", "पेड़", "plantation", "paudha", "paudhe"], "पौधे लगाना", "tree planting"),
-    (["कुआं", "कुआँ", "कुंआ", "well", "kuan"], "कुएँ का काम", "well work"),
-    (["नहर", "nahar", "canal"], "नहर की सफ़ाई", "canal cleaning"),
-    (["मिट्टी", "मिटटी", "mitti", "earthwork"], "मिट्टी का काम", "earthwork"),
+    (["पौधा", "पौधे", "पौधारोपण", "वृक्षारोपण", "पेड़", "plantation", "paudha", "paudhe"], "पौधारोपण", "tree planting"),
+    (["कुआं", "कुआँ", "कुंआ", "well", "kuan"], "कुआँ खुदाई", "well digging"),
+    (["नहर", "nahar", "canal"], "नहर सफ़ाई", "canal cleaning"),
+    (["मिट्टी", "मिटटी", "mitti", "earthwork"], "मिट्टी भराई", "earth filling"),
 ]
 _WORK_INDEX = {normalize(word): (hi, en) for words, hi, en in WORK_TYPES for word in words}
 
