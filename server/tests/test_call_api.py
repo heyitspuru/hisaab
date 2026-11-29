@@ -60,10 +60,23 @@ def test_full_hero_call_files_a_complaint_officials_act_and_her_phone_rings(clie
     ringing = client.get("/api/phone/DEMO-UP-BSR-005-0142/ringing").json()["callback"]
     assert ringing["complaint_no"] == "MK-1004"
     answered = client.post(f"/api/callbacks/{ringing['id']}/answer").json()
-    assert "₹3,600" in answered["reply"]["hi"] and "दोबारा भेज दिए" in answered["reply"]["hi"]
+    assert "क्या कमला देवी जी बात कर रही हैं?" in answered["ask"]["hi"]
+    assert "₹" not in answered["ask"]["hi"]
+    heard = client.post(f"/api/callbacks/{ringing['id']}/heard", json={"by": "worker"}).json()
+    assert "₹3,600" in heard["reply"]["hi"] and "दोबारा भेज दिए" in heard["reply"]["hi"]
     assert client.get("/api/phone/DEMO-UP-BSR-005-0142/ringing").json()["callback"] is None
     kinds = [e["kind"] for e in client.get("/api/admin/complaints/MK-1004").json()["timeline"]]
-    assert kinds.count("payment_resent") == 1 and "callback_answered" in kinds
+    assert kinds.count("payment_resent") == 1 and kinds.count("callback_heard_worker") == 1
+
+
+def test_callback_shares_no_details_when_someone_else_answers(client):
+    client.post("/api/admin/complaints/MK-1001/actions", json={"action": "payment_resent"})
+    ringing = client.get("/api/phone/DEMO-UP-BSR-008-1047/ringing").json()["callback"]
+    client.post(f"/api/callbacks/{ringing['id']}/answer")
+    other = client.post(f"/api/callbacks/{ringing['id']}/heard", json={"by": "other"}).json()["reply"]["hi"]
+    assert "₹" not in other and "MK-1001" not in other and "गीता" not in other
+    notes = [e["note"] for e in client.get("/api/admin/complaints/MK-1001").json()["timeline"]]
+    assert "Someone else answered the callback; no details were shared" in notes
 
 
 def test_status_check_by_speaking_the_number_needs_the_complainants_phone_digits(client):
@@ -116,7 +129,7 @@ def test_not_understood_twice_switches_to_typing_or_keypad(client):
     call.say("पैसा नहीं आया")
     assert call.say("उम्म")["input"] == "voice"
     assert call.say("पता नहीं")["input"] == "text"
-    assert "पक्का करने के लिए" in call.say("Geeta Devi, Nagla Khurd", source="typed")["hi"]
+    assert "आख़िरी चार अंक" in call.say("Geeta Devi, Nagla Khurd", source="typed")["hi"]
     call.say("बीस")
     assert call.say("तीस")["input"] == "keypad"
     assert "₹3,600" in call.say("5168", source="keypad")["hi"]

@@ -113,6 +113,10 @@ def ringing(worker_id: str) -> dict:
     return {"callback": callback}
 
 
+class HeardIn(BaseModel):
+    by: Literal["worker", "other"]
+
+
 @app.post("/api/callbacks/{callback_id}/answer")
 def answer_callback(callback_id: int) -> dict:
     with store.lock:
@@ -120,13 +124,32 @@ def answer_callback(callback_id: int) -> dict:
         if callback is None:
             raise HTTPException(404, "callback not found")
         complaint = store.complaint(callback["complaint_no"])
-        worker, payment = WORKERS[complaint.worker_id], PAYMENTS[complaint.worker_id]
+        worker = WORKERS[complaint.worker_id]
         if callback["state"] == "ringing":
             store.set_callback_state(callback_id, "answered")
-            complaint.timeline.append(Event(at=demo_now(), kind="callback_answered",
-                                            note="Worker answered the callback; Hindi message played"))
+        ask = R.build(R.callback_ask, worker, expect=Expect.YESNO)
+        return {"ask": ask.model_dump(), "complaint_no": complaint.no}
+
+
+@app.post("/api/callbacks/{callback_id}/heard")
+def callback_heard(callback_id: int, body: HeardIn) -> dict:
+    with store.lock:
+        callback = store.callback(callback_id)
+        if callback is None:
+            raise HTTPException(404, "callback not found")
+        complaint = store.complaint(callback["complaint_no"])
+        worker, payment = WORKERS[complaint.worker_id], PAYMENTS[complaint.worker_id]
+        if body.by == "worker":
+            reply = R.build(R.callback_message, worker, payment, complaint, expect=Expect.NONE, end=True,
+                            card=R.wage_card(payment, resent=True))
+            note = "The worker answered the callback and heard the message"
+        else:
+            reply = R.build(R.callback_other, expect=Expect.NONE, end=True)
+            note = "Someone else answered the callback; no details were shared"
+        heard = any(e.kind.startswith("callback_heard") and e.at >= callback["created_at"] for e in complaint.timeline)
+        if not heard:
+            complaint.timeline.append(Event(at=demo_now(), kind=f"callback_heard_{body.by}", note=note))
             store.save_complaint(complaint)
-        reply = R.build(R.callback_message, worker, payment, complaint, expect=Expect.NONE, end=True)
         return {"reply": reply.model_dump(), "complaint_no": complaint.no}
 
 

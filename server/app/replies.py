@@ -35,6 +35,9 @@ class Display:
     def code(self, s: str) -> str:
         return s
 
+    def again(self, s: str) -> str:
+        return ""
+
 
 class Speech(Display):
     def money(self, x: float) -> str:
@@ -49,12 +52,15 @@ class Speech(Display):
     def code(self, s: str) -> str:
         return code_words(s)
 
+    def again(self, s: str) -> str:
+        return f"। फिर से: {code_words(s)}"
+
 
 DISPLAY, SPEECH = Display(), Speech()
 
 
 def build(template: Callable[..., Lines], *args, expect: Expect, input: InputMode = InputMode.VOICE,
-          end: bool = False, card: dict[str, str] | None = None) -> Reply:
+          end: bool = False, card: dict | None = None) -> Reply:
     shown = template(DISPLAY, *args)
     spoken = template(SPEECH, *args)
     return Reply(
@@ -69,8 +75,50 @@ def build(template: Callable[..., Lines], *args, expect: Expect, input: InputMod
     )
 
 
-def acknowledgement_card(w: Worker, c: Complaint) -> dict[str, str]:
+TRACK = [("काम", "Work done"), ("आदेश", "Payment order"), ("बैंक", "Sent to bank"), ("खाता", "In account")]
+
+STUCK = {
+    Stage.RETURNED: (2, "stuck", "बैंक ने पैसा लौटाया", "The bank returned it"),
+    Stage.NO_ATTENDANCE: (0, "stuck", "हाज़िरी दर्ज नहीं हुई", "Attendance was not recorded"),
+    Stage.SENT_PENDING: (3, "waiting", "बैंक की ख़बर बाक़ी है", "Waiting for the bank"),
+    Stage.CREDITED: (4, "done", "खाते में जमा", "Credited"),
+}
+
+
+def wage_card(p: Payment, resent: bool = False) -> dict:
+    stage = p.code.stage
+    if stage == Stage.NOT_SENT:
+        at, state, hi, en = ((1, "waiting", "भुगतान आदेश नहीं बना", "Payment order not made") if p.fto_signed is None
+                             else (2, "waiting", "सरकारी पैसा जारी नहीं हुआ", "Funds not released"))
+    else:
+        at, state, hi, en = STUCK[stage]
+    if resent:
+        at, state, hi, en = 3, "waiting", "पैसा फिर भेजा गया", "Payment re-sent"
+    dates = [p.closure, p.fto_signed, p.sent, p.credited]
+    stops = []
+    for i, ((label_hi, label_en), d) in enumerate(zip(TRACK, dates)):
+        status = "done" if i < at else state if i == at else "todo"
+        when = date_display(d) if d and status != "todo" else ""
+        if resent and i == 2:
+            status, when = "done", "आज फिर"
+        stops.append({"hi": label_hi, "en": label_en, "date": when, "state": status})
     return {
+        "kind": "wage",
+        "amount": money_display(p.amount),
+        "days": str(p.days),
+        "work_hi": p.work_hi,
+        "work_en": p.work_en,
+        "stuck_hi": hi,
+        "stuck_en": en,
+        "tone": "done" if state == "done" else "stuck" if state == "stuck" else "waiting",
+        "code": p.code.official.split(":")[0] if p.code.stage == Stage.RETURNED else "",
+        "track": stops,
+    }
+
+
+def acknowledgement_card(w: Worker, c: Complaint) -> dict:
+    return {
+        "kind": "receipt",
         "no": c.no,
         "date": date_display(c.filed_on, year=True),
         "officer": f"कार्यक्रम अधिकारी, {w.block_hi} ब्लॉक",
@@ -82,20 +130,17 @@ def acknowledgement_card(w: Worker, c: Complaint) -> dict[str, str]:
 
 def greeting(f) -> Lines:
     return [
-        ("नमस्ते, यह मज़दूरी कहाँ है।", "Namaste, this is Mazdoori Kahan."),
-        ("आप एक कंप्यूटर सहायक से बात कर रहे हैं।", "You are talking to a computer assistant."),
-        ("यह सरकारी लाइन नहीं, मदद सेवा है।", "This is not a government line, it is a help service."),
-        ("आपकी बात लिखी जाएगी, ताकि आपकी शिकायत दर्ज हो सके।",
-         "What you say will be written down so that your complaint can be filed."),
-        ("हम कभी ओटीपी, पिन या पूरा आधार नंबर नहीं पूछते।", "We never ask for an OTP, a PIN or your full Aadhaar number."),
-        ("क्या आप आगे बात करना चाहते हैं?", "Do you want to continue?"),
+        ("नमस्ते, यह मज़दूरी कहाँ हेल्पलाइन है।", "Namaste, this is the Mazdoori Kahan helpline."),
+        ("मैं कंप्यूटर सहायक हूँ। यह सरकारी लाइन नहीं, मदद सेवा है।",
+         "I am a computer assistant. This is a help service, not a government line."),
+        ("आपकी बात लिखी जाएगी। आगे बात करें?", "What you say will be written down. Shall we go on?"),
     ]
 
 
 def consent_declined(f) -> Lines:
     return [
         ("ठीक है। बिना लिखे हम शिकायत दर्ज नहीं कर सकते।", "All right. We cannot file a complaint without writing it down."),
-        ("आप कभी भी दोबारा फ़ोन कर सकते हैं। नमस्ते।", "You can call again any time. Goodbye."),
+        ("जब चाहें, फिर मिस्ड कॉल दीजिए। नमस्ते।", "Give a missed call whenever you want. Goodbye."),
     ]
 
 
@@ -106,19 +151,19 @@ def ask_problem(f) -> Lines:
 
 def problem_heard(f, month: int | None, days: int | None, work: tuple[str, str] | None) -> Lines:
     bits_hi, bits_en = [], []
-    if month:
-        bits_hi.append(f"{MONTHS_HI[month - 1]} में")
-        bits_en.append(f"in {MONTHS_EN[month - 1]}")
     if days:
         bits_hi.append(f"{f.num(days)} दिन")
         bits_en.append(f"{days} days")
     if work:
         bits_hi.append(work[0])
-        bits_en.append(work[1])
+        bits_en.insert(0, work[1])
+    if month:
+        bits_hi.insert(0, f"{MONTHS_HI[month - 1]} में" if bits_hi else MONTHS_HI[month - 1])
+        bits_en.append(f"in {MONTHS_EN[month - 1]}" if len(bits_en) else MONTHS_EN[month - 1])
     lines: Lines = []
     if bits_hi:
         lines.append((f"समझ गई: {' '.join(bits_hi)} का पैसा नहीं आया।",
-                      f"Understood: wages not received for {', '.join(reversed(bits_en))}."))
+                      f"Understood: wages not received for {', '.join(bits_en)}."))
     else:
         lines.append(("ठीक है, मैं आपका रिकॉर्ड देखती हूँ।", "All right, I will look up your record."))
     lines.append(("अपना नाम और गाँव बताइए।", "Please tell me your name and village."))
@@ -132,9 +177,9 @@ def name_again(f) -> Lines:
 
 
 def name_fallback(f) -> Lines:
-    return [("माफ़ कीजिए, नाम पहचान नहीं पाई। नीचे अपना नाम और गाँव लिखिए, या जॉब कार्ड के आख़िरी चार अंक दबाइए।",
-             "Sorry, I could not find the name. Type your name and village below, or press the last four digits "
-             "of your job card.")]
+    return [("माफ़ कीजिए, नाम नहीं मिला। जॉब कार्ड के आख़िरी चार अंक दबाइए, या नाम और गाँव लिखिए।",
+             "Sorry, I could not find the name. Press the last four digits of your job card, or type your name "
+             "and village.")]
 
 
 def disambiguate(f, count: int) -> Lines:
@@ -150,8 +195,9 @@ def disambiguate_again(f) -> Lines:
 def ask_phone(f, w: Worker) -> Lines:
     return [
         (f"{w.name_hi} जी, गाँव {w.village_hi}।", f"{w.name_en} ji, village {w.village_en}."),
-        ("पक्का करने के लिए अपने फ़ोन नंबर के आख़िरी चार अंक बोलिए।",
-         "To confirm it is you, say the last four digits of your phone number."),
+        ("हम कभी ओटीपी, पिन या पूरा आधार नंबर नहीं पूछते। बस अपने फ़ोन नंबर के आख़िरी चार अंक बोलिए।",
+         "We never ask for an OTP, a PIN or your full Aadhaar number. Just say the last four digits of your phone "
+         "number."),
     ]
 
 
@@ -278,8 +324,6 @@ def draft_lines(f, w: Worker, p: Payment, d: Draft) -> Lines:
         (f"बकाया मज़दूरी: {f.money(p.unpaid)}। कारण: {p.code.label_hi}।",
          f"Unpaid wages: {money_display(p.unpaid)}. Reason: {p.code.label_en}."),
     ]
-    if p.compensation_act:
-        lines.append(compensation_line(f, p.compensation_act))
     return lines
 
 
@@ -309,9 +353,7 @@ def corrected(f, d: Draft, fields: list[str]) -> Lines:
         lines.append((f"ठीक किया: अब महीना {MONTHS_HI[d.month - 1]}।", f"Corrected: month is now {MONTHS_EN[d.month - 1]}."))
     if "work" in fields:
         lines.append((f"ठीक किया: अब काम {d.work_hi}।", f"Corrected: work is now {d.work_en}."))
-    lines.append((f"काम: {MONTHS_HI[d.month - 1]} में {f.num(d.days)} दिन {d.work_hi}। बाक़ी सब वैसा ही है। अब सही है?",
-                  f"Work: {d.work_en}, {d.days} days in {MONTHS_EN[d.month - 1]}. Everything else is unchanged. "
-                  f"Is it correct now?"))
+    lines.append(("बाक़ी सब वैसा ही है। अब सही है?", "Everything else is unchanged. Is it correct now?"))
     return lines
 
 
@@ -319,24 +361,21 @@ def acknowledgement(f, w: Worker, c: Complaint) -> Lines:
     enq, res = enquiry_due(c.filed_on), resolution_due(c.filed_on)
     return [
         ("आपकी शिकायत दर्ज हो गई।", "Your complaint is registered."),
-        (f"शिकायत नंबर {f.code(c.no)}।", f"Tracking number {c.no}."),
+        (f"शिकायत नंबर {f.code(c.no)}{f.again(c.no)}।", f"Tracking number {c.no}."),
         (f"तारीख़ {f.date(c.filed_on, year=True)}।", f"Date: {date_en(c.filed_on, year=True)}."),
         (f"शिकायत लेने वाले अधिकारी: कार्यक्रम अधिकारी, {w.block_hi} ब्लॉक।",
          f"Received by: Programme Officer, {w.block_en} block."),
-        (f"जाँच सात कामकाजी दिनों में, यानी {f.date(enq)} तक होनी है, और समाधान पंद्रह दिनों में, यानी {f.date(res)} तक।",
-         f"The enquiry is due within 7 working days, by {date_en(enq)}, and resolution within 15 days, by "
-         f"{date_en(res)}."),
-        ("जब आपके पैसे की स्थिति बदलेगी, क्या हम इसी नंबर पर आपको फ़ोन करें?",
-         "When your payment status changes, may we call you back on this number?"),
+        (f"जाँच सात कामकाजी दिनों में, यानी {f.date(enq)} तक होनी है।",
+         f"The enquiry is due within 7 working days, by {date_en(enq)}."),
+        (f"समाधान पंद्रह दिनों में, यानी {f.date(res)} तक होना है।", f"Resolution is due within 15 days, by {date_en(res)}."),
+        ("जैसे ही आपका पैसा भेजा जाएगा, क्या हम इसी नंबर पर फ़ोन करें?",
+         "As soon as your money is sent, may we call you on this number?"),
     ]
 
 
 def callback_yes(f) -> Lines:
     return [
-        ("ठीक है, पैसे की स्थिति बदलते ही हम इसी नंबर पर फ़ोन करेंगे।",
-         "All right, we will call this number as soon as your payment status changes."),
-        ("स्थिति जाननी हो, तो कभी भी फ़ोन करके शिकायत नंबर बोलिए।",
-         "To check the status, call any time and say your tracking number."),
+        ("ठीक है, पैसा भेजते ही हम इसी नंबर पर फ़ोन करेंगे।", "All right, we will call this number as soon as the money is sent."),
         *menu_prompt(f),
     ]
 
@@ -344,15 +383,13 @@ def callback_yes(f) -> Lines:
 def callback_no(f) -> Lines:
     return [
         ("ठीक है, हम फ़ोन नहीं करेंगे।", "All right, we will not call you."),
-        ("स्थिति जाननी हो, तो कभी भी फ़ोन करके शिकायत नंबर बोलिए।",
-         "To check the status, call any time and say your tracking number."),
         *menu_prompt(f),
     ]
 
 
 def menu_prompt(f) -> Lines:
-    return [("और कुछ जानना है? शिकायत की स्थिति के लिए शिकायत नंबर बोलिए, या 'बस' बोलिए।",
-             "Anything else? Say a tracking number to hear its status, or say 'that's all'.")]
+    return [("और कुछ? शिकायत की स्थिति जाननी हो तो शिकायत नंबर बोलिए, नहीं तो 'बस' बोलिए।",
+             "Anything else? To hear a complaint's status, say its tracking number, or say 'that's all'.")]
 
 
 def menu_again(f) -> Lines:
@@ -379,8 +416,8 @@ def status_lines(f, c: Complaint) -> Lines:
     if c.state == ComplaintState.RESOLVED:
         return [("शिकायत का समाधान हो गया है।", "The complaint has been resolved.")]
     if c.state == ComplaintState.RESENT and c.resent_on:
-        return [(f"आपका पैसा {f.date(c.resent_on)} को दोबारा भेजा गया है। पासबुक या बैंक मित्र से देख लीजिए।",
-                 f"Your payment was re-sent on {date_en(c.resent_on)}. Check your passbook or with the bank mitra.")]
+        return [(f"आपका पैसा {f.date(c.resent_on)} को भेजा गया है। पासबुक या बैंक मित्र से देख लीजिए।",
+                 f"Your payment was sent on {date_en(c.resent_on)}. Check your passbook or with the bank mitra.")]
     if DEMO_TODAY > res:
         return [("पंद्रह दिन बीत गए और समाधान नहीं हुआ, इसलिए नियम के हिसाब से शिकायत अब ज़िला स्तर पर जाएगी।",
                  "15 days have passed without resolution, so under the rules it now goes to the district level.")]
@@ -404,12 +441,12 @@ def complaint_status(f, w: Worker, c: Complaint) -> Lines:
 
 
 def goodbye(f) -> Lines:
-    return [("मज़दूरी कहाँ पर फ़ोन करने के लिए धन्यवाद। नमस्ते।", "Thank you for calling Mazdoori Kahan. Goodbye.")]
+    return [("फ़ोन करने के लिए धन्यवाद। नमस्ते।", "Thank you for calling. Goodbye.")]
 
 
 def call_over(f) -> Lines:
-    return [("यह कॉल ख़त्म हो चुकी है। नई बात के लिए फिर से फ़ोन कीजिए।",
-             "This call has ended. Call again to start over.")]
+    return [("यह कॉल ख़त्म हो चुकी है। नई बात के लिए फिर मिस्ड कॉल दीजिए।",
+             "This call has ended. Give a missed call to start again.")]
 
 
 def silence_prefix(f) -> Lines:
@@ -421,13 +458,25 @@ def silence_fallback(f) -> Lines:
              "I still cannot hear you. You can also answer by typing or pressing the buttons below.")]
 
 
-def callback_message(f, w: Worker, p: Payment, c: Complaint) -> Lines:
+def callback_ask(f, w: Worker) -> Lines:
+    verb = "रही" if w.gender == "F" else "रहे"
     return [
-        (f"{w.name_hi} जी, नमस्ते। मैं मज़दूरी कहाँ से बोल रही हूँ।",
-         f"Namaste {w.name_en} ji, this is Mazdoori Kahan calling."),
-        (f"आपकी शिकायत नंबर {f.code(c.no)} पर ब्लॉक ऑफ़िस ने आपके {f.money(p.amount)} आज दोबारा भेज दिए हैं।",
-         f"On your complaint {c.no}, the block office re-sent your {money_display(p.amount)} today."),
+        ("नमस्ते, मैं मज़दूरी कहाँ हेल्पलाइन से बोल रही हूँ।", "Namaste, this is the Mazdoori Kahan helpline."),
+        (f"क्या {w.name_hi} जी बात कर {verb} हैं?", f"Am I speaking with {w.name_en} ji?"),
+    ]
+
+
+def callback_message(f, w: Worker, p: Payment, c: Complaint) -> Lines:
+    again = "दोबारा " if p.code.stage == Stage.RETURNED else ""
+    return [
+        (f"{w.name_hi} जी, आपकी शिकायत नंबर {f.code(c.no)} पर ब्लॉक ऑफ़िस ने आपके {f.money(p.amount)} आज {again}भेज दिए हैं।",
+         f"{w.name_en} ji, on your complaint {c.no}, the block office sent your {money_display(p.amount)} today."),
         ("कुछ दिनों में पासबुक या बैंक मित्र से पैसा देख लीजिए।",
          "Check your passbook or with the bank mitra in a few days."),
-        ("पैसा न आए, तो हमें फिर फ़ोन कीजिए। धन्यवाद।", "If it does not arrive, call us again. Thank you."),
+        ("पैसा न आए, तो फिर मिस्ड कॉल दीजिए। धन्यवाद।", "If it does not arrive, give us a missed call again. Thank you."),
     ]
+
+
+def callback_other(f) -> Lines:
+    return [("कोई बात नहीं। उन्हें बताइए कि मज़दूरी कहाँ हेल्पलाइन से फ़ोन आया था। धन्यवाद।",
+             "No problem. Please tell them the Mazdoori Kahan helpline called. Thank you.")]

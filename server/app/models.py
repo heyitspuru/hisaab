@@ -33,7 +33,7 @@ class Reply(BaseModel):
     expect: Expect
     input: InputMode = InputMode.VOICE
     end: bool = False
-    card: dict[str, str] | None = None
+    card: dict | None = None
 
 
 class Step(StrEnum):
@@ -66,7 +66,7 @@ class Turn(BaseModel):
     source: str | None = None
     understood: str | None = None
     lines: list[Line] = []
-    card: dict[str, str] | None = None
+    card: dict | None = None
 
 
 class Claim(BaseModel):

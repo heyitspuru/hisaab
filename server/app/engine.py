@@ -248,17 +248,19 @@ def diagnose(s: CallSession, store: Store) -> Reply:
     if existing:
         s.complaint_no = existing.no
         goto(s, Step.MENU)
-        return R.build(R.diagnosis_existing, worker, payment, existing, expect=Expect.FREE)
+        return R.build(R.diagnosis_existing, worker, payment, existing, expect=Expect.FREE,
+                       card=R.wage_card(payment))
     if payment.code.stage == Stage.CREDITED:
         goto(s, Step.MENU)
-        return R.build(R.diagnosis_credited, worker, payment, expect=Expect.FREE)
+        return R.build(R.diagnosis_credited, worker, payment, expect=Expect.FREE, card=R.wage_card(payment))
     if payment.code.hand_over:
         store.log_handover(s, f"record shows {payment.code.label_en}")
         goto(s, Step.HANDED_OVER)
-        return R.build(R.diagnosis_handover, worker, payment, expect=Expect.NONE, end=True)
+        return R.build(R.diagnosis_handover, worker, payment, expect=Expect.NONE, end=True,
+                       card=R.wage_card(payment))
     s.draft = make_draft(s.claim, worker, payment)
     goto(s, Step.OFFER_COMPLAINT)
-    return R.build(R.diagnosis_offer, worker, payment, expect=Expect.YESNO)
+    return R.build(R.diagnosis_offer, worker, payment, expect=Expect.YESNO, card=R.wage_card(payment))
 
 
 def make_draft(claim: Claim, worker: Worker, payment: Payment) -> Draft:

@@ -79,3 +79,25 @@ def test_acknowledgement_has_number_date_officer_and_both_deadlines():
     assert "8 दिसंबर" in reply.hi and "15 दिसंबर" in reply.hi
     assert "एम के, एक शून्य शून्य चार" in " ".join(reply.speech)
     assert "Programme Officer, Sikandrabad block" in reply.en
+
+
+@pytest.mark.parametrize("code_key", sorted(CODES))
+def test_wage_track_marks_the_stop_where_the_money_stopped(code_key):
+    p = payment_for(code_key)
+    states = [stop["state"] for stop in R.wage_card(p)["track"]]
+    stage = CODES[code_key].stage
+    expected = {
+        Stage.RETURNED: ["done", "done", "stuck", "todo"],
+        Stage.NO_ATTENDANCE: ["stuck", "todo", "todo", "todo"],
+        Stage.SENT_PENDING: ["done", "done", "done", "waiting"],
+        Stage.CREDITED: ["done", "done", "done", "done"],
+        Stage.NOT_SENT: ["done", "done", "waiting", "todo"],
+    }[stage]
+    assert states == expected
+
+
+def test_wage_track_waits_at_the_payment_order_when_no_fto_was_signed():
+    p = replace(BASE, code_key="NOT_GENERATED", fto_signed=None, sent=None)
+    assert [stop["state"] for stop in R.wage_card(p)["track"]] == ["done", "waiting", "todo", "todo"]
+    resent = R.wage_card(BASE, resent=True)["track"]
+    assert [stop["state"] for stop in resent] == ["done", "done", "done", "waiting"]
