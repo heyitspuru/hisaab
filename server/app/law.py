@@ -9,6 +9,10 @@ ENQUIRY_WORKING_DAYS = 7
 RESOLUTION_DAYS = 15
 
 
+def wage_due(closure: date) -> date:
+    return closure + timedelta(days=WAGE_DUE_DAYS)
+
+
 def delay_days(closure: date, until: date) -> int:
     return max(0, (until - closure).days - COMPENSATION_FREE_DAYS)
 
