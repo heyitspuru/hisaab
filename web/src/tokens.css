@@ -34,6 +34,15 @@
   --night: #0f0e15;
   --night-2: #1b1a24;
   --night-line: rgb(255 255 255 / 0.12);
+  --hero-dot: rgb(255 255 255 / 0.1);
+  --hero-line: rgb(255 255 255 / 0.32);
+  --hero-text: rgb(255 255 255 / 0.86);
+  --hero-plate-t: rgb(255 255 255 / 0.18);
+  --hero-plate-l: rgb(255 255 255 / 0.1);
+  --hero-plate-r: rgb(255 255 255 / 0.06);
+  --hero-pond: rgb(173 155 246 / 0.75);
+  --coin-gold: #f5c542;
+  --coin-halo: rgb(245 197 66 / 0.45);
   --phone-shadow: 0 2.5rem 5rem -2rem rgb(24 23 30 / 0.45);
   --sheet-shadow: 0 -1rem 2.5rem rgb(24 23 30 / 0.18);
   --sheet-dim: rgb(24 23 30 / 0.32);

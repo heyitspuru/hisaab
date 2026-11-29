@@ -1,4 +1,5 @@
-export type Expect = "yesno" | "free" | "name" | "digits" | "complaint_no" | "none";
+export type Expect = "lang" | "yesno" | "free" | "name" | "digits" | "complaint_no" | "none";
+export type Lang = "hi" | "en";
 export type InputMode = "voice" | "keypad" | "text";
 export type Source = "voice" | "typed" | "keypad" | "silence";
 
@@ -11,6 +12,7 @@ export interface Stop {
   hi: string;
   en: string;
   date: string;
+  date_en: string;
   state: "done" | "stuck" | "waiting" | "todo";
 }
 
@@ -31,10 +33,13 @@ export interface ReceiptCard {
   kind: "receipt";
   no: string;
   date: string;
+  date_en: string;
   officer: string;
   officer_en: string;
   enquiry: string;
+  enquiry_en: string;
   resolution: string;
+  resolution_en: string;
 }
 
 export interface DraftCard {
@@ -46,7 +51,9 @@ export interface StatusCard {
   kind: "status";
   no: string;
   name: string;
+  name_en: string;
   filed: string;
+  filed_en: string;
   escalated: string;
   steps: { hi: string; en: string; state: "done" | "todo" }[];
 }
@@ -59,6 +66,8 @@ export interface Reply {
   lines: Line[];
   card: Card | null;
   speech: string[];
+  speech_en: string[];
+  lang: Lang;
   expect: Expect;
   input: InputMode;
   end: boolean;
@@ -77,6 +86,7 @@ export interface Turn {
 
 export interface CallView {
   id: string;
+  lang: Lang | null;
   step: string;
   seq: number;
   reply: Reply | null;
@@ -236,9 +246,10 @@ export const api = {
   act: (no: string, action: "enquiry_started" | "payment_resent" | "resolved") =>
     request<ComplaintDetail>(`/api/admin/complaints/${no}/actions`, json({ action })),
   reset: () => request<{ ok: boolean }>("/api/admin/reset", { method: "POST" }),
-  stt: async (audio: Blob) => {
+  stt: async (audio: Blob, lang: Lang) => {
     const form = new FormData();
     form.append("file", audio, "speech.webm");
+    form.append("lang", lang);
     return request<{ text: string }>("/api/stt", { method: "POST", body: form }, 30000);
   },
 };

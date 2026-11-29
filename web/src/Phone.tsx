@@ -1,20 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  api,
-  type Callback,
-  type CallView,
-  type Card,
-  type DemoWorker,
-  type DraftCard,
-  type Line,
-  NetworkError,
-  type ReceiptCard,
-  type Reply,
-  type Source,
-  type StatusCard,
-  type Turn,
-  type WageCard,
-} from "./api";
+import { api, type Callback, type CallView, type Card, type DemoWorker, type Lang, type Line, NetworkError, type ReceiptCard, type Reply, type Source, type Turn } from "./api";
+import { CardView, Orb, type OrbState, ReceiptView } from "./cards";
 import {
   CrossIcon,
   EraseIcon,
@@ -31,14 +17,15 @@ import {
   SpeakIcon,
   TickIcon,
 } from "./icons";
+import { Journey } from "./Journey";
 import { Mark } from "./Mark";
+import { PHRASES, type Strings, T } from "./strings";
 import { BrowserListener, cue, type Listener, Player, recognitionSupported, recorderSupported, Ringer, SarvamListener } from "./voice";
 
 type Mode = "home" | "dialing" | "missed" | "incoming" | "call" | "ended" | "callback_ringing" | "callback";
 type Panel = "none" | "text" | "keypad";
 type BannerKind = "denied" | "unsupported" | "retrying" | "failed" | "resumed" | "listen_error" | "missed_call";
-type Banner = { kind: BannerKind; text: string; en: string; attempt?: number };
-type OrbState = "idle" | "listen" | "speak" | "think";
+type Banner = { kind: BannerKind; key: keyof Strings; attempt?: number };
 
 interface Bubble {
   who: "worker" | "helpline";
@@ -59,6 +46,7 @@ interface Pending {
 
 const CALL_KEY = "mk_call";
 const OWNER_KEY = "mk_phone_owner";
+const LANG_KEY = "mk_ui_lang";
 const RETRY_DELAYS = [1000, 2000, 4000];
 
 function readStore(storage: "local" | "session", key: string): string | null {
@@ -95,142 +83,7 @@ function clock(seconds: number) {
   return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
-function formatDay(iso: string) {
-  return new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
-}
-
-function Orb({ state, size = "large" }: { state: OrbState; size?: "large" | "small" }) {
-  return (
-    <span className={`orb orb-${state} orb-${size}`} aria-hidden="true">
-      <span className="orb-ring" />
-      <span className="orb-ring orb-ring-late" />
-      <span className="orb-core" />
-    </span>
-  );
-}
-
-function WageView({ card }: { card: WageCard }) {
-  return (
-    <div className={`card wage tone-${card.tone}`}>
-      <div className="wage-head">
-        <span className="wage-amount">{card.amount}</span>
-        <span className="wage-work">
-          {card.days} दिन · {card.work_hi}
-        </span>
-      </div>
-      <ol className="track">
-        {card.track.map((stop) => (
-          <li key={stop.en} className={`stop stop-${stop.state}`}>
-            <span className="stop-mark">
-              {stop.state === "stuck" ? <CrossIcon /> : stop.state === "done" && card.tone === "done" ? <TickIcon /> : null}
-            </span>
-            <span className="stop-hi">{stop.hi}</span>
-            <span className="stop-date">{stop.date || stop.en}</span>
-          </li>
-        ))}
-      </ol>
-      <p className="wage-stuck">
-        <span className="wage-dot" />
-        {card.stuck_hi}
-        {card.code && <span className="code-chip">{card.code}</span>}
-      </p>
-    </div>
-  );
-}
-
-function ReceiptView({ card }: { card: ReceiptCard }) {
-  return (
-    <div className="card receipt">
-      <span className="stamp" aria-hidden="true">
-        प्राप्त<small>RECEIVED</small>
-      </span>
-      <p className="receipt-head">
-        <span className="receipt-check">
-          <TickIcon />
-        </span>
-        <span>
-          शिकायत दर्ज
-          <span className="receipt-date">{card.date}</span>
-        </span>
-      </p>
-      <p className="tiles" aria-label={card.no}>
-        {card.no.split("").map((ch, i) => (
-          <span key={i} className={ch === "-" ? "tile-gap" : "tile"}>
-            {ch === "-" ? "" : ch}
-          </span>
-        ))}
-      </p>
-      <p className="receipt-meta">{card.officer}</p>
-      <ol className="due">
-        <li className="due-done">
-          <span className="due-mark" />
-          <b>आज</b>
-          <span>दर्ज</span>
-        </li>
-        <li>
-          <span className="due-mark" />
-          <b>{card.enquiry}</b>
-          <span>जाँच</span>
-        </li>
-        <li>
-          <span className="due-mark" />
-          <b>{card.resolution}</b>
-          <span>समाधान</span>
-        </li>
-      </ol>
-    </div>
-  );
-}
-
-function DraftView({ card }: { card: DraftCard }) {
-  return (
-    <div className="card draft">
-      <p className="card-title">शिकायत में लिखा</p>
-      <dl>
-        {card.fields.map((f) => (
-          <div key={f.en} className={f.changed ? "changed" : undefined}>
-            <dt>{f.hi}</dt>
-            <dd>{f.value}</dd>
-          </div>
-        ))}
-      </dl>
-    </div>
-  );
-}
-
-function StatusView({ card }: { card: StatusCard }) {
-  return (
-    <div className="card status">
-      <div className="wage-head">
-        <span className="status-no">{card.no}</span>
-        <span className="wage-work">
-          {card.name} · {card.filed}
-        </span>
-      </div>
-      <ol className="track">
-        {card.steps.map((step) => (
-          <li key={step.en} className={`stop stop-${step.state}`}>
-            <span className="stop-mark" />
-            <span className="stop-hi">{step.hi}</span>
-          </li>
-        ))}
-      </ol>
-      {card.escalated && (
-        <p className="wage-stuck status-escalated">
-          <span className="wage-dot" />
-          ज़िला स्तर पर भेजी गई
-        </p>
-      )}
-    </div>
-  );
-}
-
-function CardView({ card }: { card: Card }) {
-  if (card.kind === "wage") return <WageView card={card} />;
-  if (card.kind === "receipt") return <ReceiptView card={card} />;
-  if (card.kind === "draft") return <DraftView card={card} />;
-  return <StatusView card={card} />;
-}
+const other = (lang: Lang): Lang => (lang === "en" ? "hi" : "en");
 
 const BANNER_ICON: Record<BannerKind, typeof SignalIcon> = {
   denied: MicOffIcon,
@@ -252,14 +105,14 @@ const BANNER_TONE: Record<BannerKind, string> = {
   resumed: "go",
 };
 
-function Notice({ banner, onRetry }: { banner: Banner; onRetry?: () => void }) {
+function Notice({ banner, lang, onRetry }: { banner: Banner; lang: Lang; onRetry?: () => void }) {
   const Icon = BANNER_ICON[banner.kind];
   return (
     <div className={`notice notice-${BANNER_TONE[banner.kind]}`} role="status">
       <Icon />
       <span className="notice-text">
-        {banner.text}
-        <span className="en">{banner.en}</span>
+        {T[lang][banner.key]}
+        <span className="en">{T[other(lang)][banner.key]}</span>
       </span>
       {banner.kind === "retrying" && (
         <span className="tries" aria-hidden="true">
@@ -270,14 +123,14 @@ function Notice({ banner, onRetry }: { banner: Banner; onRetry?: () => void }) {
       )}
       {onRetry && (
         <button className="notice-action" onClick={onRetry}>
-          फिर भेजें
+          {T[lang].sendAgain}
         </button>
       )}
     </div>
   );
 }
 
-function TranscriptSheet({ bubbles, onClose }: { bubbles: Bubble[]; onClose: () => void }) {
+function TranscriptSheet({ bubbles, lang, onClose }: { bubbles: Bubble[]; lang: Lang; onClose: () => void }) {
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
@@ -286,60 +139,110 @@ function TranscriptSheet({ bubbles, onClose }: { bubbles: Bubble[]; onClose: () 
     <>
       <div className="sheet-backdrop" onClick={onClose} />
       <div className="sheet" role="dialog" aria-label="Conversation">
-      <span className="sheet-handle" />
-      <div className="sheet-head">
-        <strong>
-          बातचीत <span>Conversation</span>
-        </strong>
-        <button className="sheet-close" onClick={onClose} aria-label="Close">
-          <CrossIcon />
-        </button>
-      </div>
-      <div className="sheet-body">
-        {bubbles.map((b, i) => (
-          <div key={i} className={`line line-${b.who}`}>
-            <p className="hi">{b.hi}</p>
-            <p className="en">{b.en}</p>
-          </div>
-        ))}
-        <div ref={end} />
-      </div>
+        <span className="sheet-handle" />
+        <div className="sheet-head">
+          <strong>
+            {T[lang].conversation} <span>{T[other(lang)].conversation}</span>
+          </strong>
+          <button className="sheet-close" onClick={onClose} aria-label="Close">
+            <CrossIcon />
+          </button>
+        </div>
+        <div className="sheet-body">
+          {bubbles.map((b, i) => (
+            <div key={i} className={`line line-${b.who}`}>
+              <p className="hi">{b.who === "helpline" && lang === "en" ? b.en : b.hi}</p>
+              <p className="en">{b.who === "helpline" && lang === "en" ? b.hi : b.en}</p>
+            </div>
+          ))}
+          <div ref={end} />
+        </div>
       </div>
     </>
   );
 }
 
-function HomeArt() {
+function LangToggle({ value, onChange, dark = false }: { value: Lang; onChange: (l: Lang) => void; dark?: boolean }) {
   return (
-    <div className="home-art" aria-hidden="true">
-      <div className="mini">
-        <div className="mini-steps">
-          <span className="ms done" />
-          <span className="mr" />
-          <span className="ms done" />
-          <span className="mr" />
-          <span className="ms stuck">
-            <CrossIcon />
-          </span>
-          <span className="mr mr-dash" />
-          <span className="ms todo" />
-        </div>
-        <div className="mini-labels">
-          <span>काम</span>
-          <span>आदेश</span>
-          <span>बैंक</span>
-          <span>खाता</span>
-        </div>
-        <p className="mini-caption">
-          <b>₹3,600</b> बैंक ने लौटाया
-        </p>
-      </div>
+    <div className={dark ? "lang-toggle dark" : "lang-toggle"} role="group" aria-label="Language">
+      <button className={value === "en" ? "on" : undefined} onClick={() => onChange("en")}>
+        English
+      </button>
+      <button className={value === "hi" ? "on" : undefined} onClick={() => onChange("hi")} lang="hi">
+        हिंदी
+      </button>
     </div>
   );
 }
 
+const PAGE = {
+  en: {
+    try: "Try the call",
+    how: "How it works",
+    officials: "Officials' dashboard",
+    chip: "Hindi and English voice helpline · VB-G RAM G",
+    h1: "Where are my wages?",
+    h1b: "One call finds out.",
+    lede: "11.13 crore rural workers can't read their payment record. Mazdoori Kahan tells them, in Hindi or English, where the wage is stuck, files a dated complaint, and calls back when the money moves.",
+    cta: "Try the call",
+    cta2: "See the officials' view",
+    journey: [
+      { title: "Work done", note: "21 Oct", state: "done" },
+      { title: "Payment order", note: "28 Oct", state: "done" },
+      { title: "Sent to bank", note: "Returned · APB 95", state: "stuck" },
+      { title: "In her account", note: "Not yet", state: "todo" },
+    ],
+    demoTitle: "Try it as Kamla Devi",
+    demoLede: "Speak each phrase, or tap it once the call starts. The call asks for a language first.",
+    status: (s: boolean | null) => (s ? "Sarvam voice on" : "Sarvam key not set · browser speech and recorded clips"),
+    workers: "12 demo workers",
+    workersNote: "made-up records · demo date 30 Nov 2026",
+    step1: "Press the green button, then answer",
+    step5: "Then press Payment re-sent on the",
+    dashboard: "dashboard",
+    cards: [
+      { title: "Hear why it's stuck", body: "The bank's own return code, in plain words, with the one fix and the compensation the law sets." },
+      { title: "File it by voice", body: "A read-back you can correct by speaking, then a stamped receipt with the tracking number and both legal deadlines." },
+      { title: "Get a call back", body: "When an official re-sends the money, her phone rings. It checks who picked up before it says anything." },
+    ],
+    footer: "Built for the Scaler × Wispr Flow India Runs on Voice hackathon. All records are made up.",
+  },
+  hi: {
+    try: "कॉल आज़माइए",
+    how: "कैसे काम करता है",
+    officials: "अधिकारी डैशबोर्ड",
+    chip: "हिंदी और अंग्रेज़ी आवाज़ हेल्पलाइन · वीबी-जी राम जी",
+    h1: "मेरी मज़दूरी कहाँ है?",
+    h1b: "एक कॉल में पता कीजिए।",
+    lede: "11.13 करोड़ ग्रामीण मज़दूर अपना भुगतान रिकॉर्ड नहीं पढ़ पाते। मज़दूरी कहाँ हिंदी या अंग्रेज़ी में बताता है कि पैसा कहाँ अटका है, बोलकर शिकायत लिखवाता है, और पैसा चलते ही वापस फ़ोन करता है।",
+    cta: "कॉल आज़माइए",
+    cta2: "अधिकारियों का पन्ना",
+    journey: [
+      { title: "काम", note: "21 अक्टूबर", state: "done" },
+      { title: "भुगतान आदेश", note: "28 अक्टूबर", state: "done" },
+      { title: "बैंक", note: "लौटा दिया · APB 95", state: "stuck" },
+      { title: "खाता", note: "अभी नहीं", state: "todo" },
+    ],
+    demoTitle: "कमला देवी बनकर आज़माइए",
+    demoLede: "हर वाक्य बोलिए, या कॉल शुरू होने पर उसे दबाइए। कॉल पहले भाषा पूछती है।",
+    status: (s: boolean | null) => (s ? "Sarvam आवाज़ चालू" : "Sarvam key not set · ब्राउज़र की आवाज़ और रिकॉर्ड की गई क्लिप"),
+    workers: "12 डेमो मज़दूर",
+    workersNote: "बनाए हुए रिकॉर्ड · डेमो तारीख़ 30 नवंबर 2026",
+    step1: "हरा बटन दबाइए, फिर उठाइए",
+    step5: "फिर इस पर Payment re-sent दबाइए:",
+    dashboard: "डैशबोर्ड",
+    cards: [
+      { title: "जानिए क्यों अटका", body: "बैंक का अपना कोड, आसान शब्दों में, एक उपाय के साथ, और क़ानून के हिसाब से बनने वाला मुआवज़ा।" },
+      { title: "बोलकर शिकायत", body: "पढ़कर सुनाई गई शिकायत, जिसे बोलकर ठीक कर सकते हैं, फिर मुहर लगी पावती, नंबर और दोनों क़ानूनी तारीख़ों के साथ।" },
+      { title: "वापस फ़ोन", body: "अधिकारी पैसा दोबारा भेजें, तो फ़ोन बजता है। कुछ बताने से पहले पूछता है कि कौन बात कर रहा है।" },
+    ],
+    footer: "Scaler × Wispr Flow India Runs on Voice हैकाथॉन के लिए बनाया गया। सारे रिकॉर्ड बनाए हुए हैं।",
+  },
+} as const;
+
 export function Phone() {
   const [mode, setMode] = useState<Mode>("home");
+  const [uiLang, setUiLangState] = useState<Lang>(() => (readStore("local", LANG_KEY) === "hi" ? "hi" : "en"));
   const [sarvam, setSarvam] = useState<boolean | null>(null);
   const [demo, setDemo] = useState<{ today: string; workers: DemoWorker[] } | null>(null);
   const [call, setCall] = useState<CallView | null>(null);
@@ -372,7 +275,16 @@ export function Phone() {
   const callIdRef = useRef<string | null>(null);
   const startedAt = useRef(0);
 
+  const setUiLang = (l: Lang) => {
+    setUiLangState(l);
+    writeStore("local", LANG_KEY, l);
+  };
+
   const canSpeak = !micDenied && (sarvam ? recorderSupported : recognitionSupported);
+  const chosen: Lang | null = mode === "callback" ? (reply?.lang ?? null) : (call?.lang ?? null);
+  const callLang: Lang = chosen ?? uiLang;
+  const t = T[callLang];
+  const page = PAGE[uiLang];
 
   useEffect(() => {
     void player.load();
@@ -397,7 +309,7 @@ export function Phone() {
           setReply(view.reply);
           setSegment(Math.max(0, (view.reply?.lines.length ?? 1) - 1));
           setMode("call");
-          setBanner({ kind: "resumed", text: "कॉल वहीं से फिर जुड़ गई", en: "Call resumed where it left off" });
+          setBanner({ kind: "resumed", key: "resumed" });
         })
         .catch(() => writeStore("session", CALL_KEY, null));
     }
@@ -449,7 +361,7 @@ export function Phone() {
       ringer.stop();
       void api.missed(callback.id);
       setCallback(null);
-      setBanner({ kind: "missed_call", text: "हेल्पलाइन की कॉल छूट गई", en: "You missed the helpline's call" });
+      setBanner({ kind: "missed_call", key: "missedCall" });
       setMode("ended");
     }, 30000);
     return () => window.clearTimeout(timer);
@@ -460,7 +372,7 @@ export function Phone() {
       setSpeaking(true);
       setSegment(0);
       await player.play(
-        r.speech,
+        r.lang === "en" ? r.speech_en : r.speech,
         () => {
           if (t0 !== undefined) setDelays((d) => [...d, (performance.now() - t0) / 1000]);
         },
@@ -496,7 +408,7 @@ export function Phone() {
       }
       const r = view.reply;
       if (r?.input === "keypad") setPanel("keypad");
-      else if (r?.input === "text" && r.expect !== "yesno") setPanel("text");
+      else if (r?.input === "text" && r.expect !== "yesno" && r.expect !== "lang") setPanel("text");
       else if (r && r.input === "voice" && canSpeak) setPanel("none");
     },
     [canSpeak],
@@ -521,13 +433,13 @@ export function Phone() {
           return;
         } catch (err) {
           if (!(err instanceof NetworkError) || attempt === RETRY_DELAYS.length) break;
-          setBanner({ kind: "retrying", text: "नेटवर्क नहीं मिला, फिर भेज रही हूँ", en: "No network, trying again", attempt: attempt + 1 });
+          setBanner({ kind: "retrying", key: "retrying", attempt: attempt + 1 });
           await sleep(RETRY_DELAYS[attempt]);
         }
       }
       setBusy(false);
       setFailed(p);
-      setBanner({ kind: "failed", text: "नेटवर्क नहीं मिला। आपकी बात सुरक्षित है।", en: "No network. What you said is kept." });
+      setBanner({ kind: "failed", key: "failed" });
     },
     [applyView, speak, endCall],
   );
@@ -560,6 +472,7 @@ export function Phone() {
     setMode("call");
     setBubbles([]);
     setReply(null);
+    setCall(null);
     setDelays([]);
     setPanel(canSpeak ? "none" : "text");
     try {
@@ -570,7 +483,7 @@ export function Phone() {
       applyView(view);
       if (view.reply) await speak(view.reply);
     } catch {
-      setBanner({ kind: "failed", text: "हेल्पलाइन से नहीं जुड़ पाए", en: "Could not reach the helpline" });
+      setBanner({ kind: "failed", key: "noReach" });
       setMode("home");
     }
   }, [ringer, canSpeak, applyView, speak]);
@@ -601,22 +514,20 @@ export function Phone() {
     async (by: "worker" | "other") => {
       if (!callback) return;
       setAskWho(false);
-      setBubbles((b) => [
-        ...b,
-        { who: "worker", hi: by === "worker" ? "हाँ, मैं हूँ" : "नहीं", en: by === "worker" ? "Yes, it's me" : "No", source: "typed" },
-      ]);
+      const lang = reply?.lang ?? "hi";
+      setBubbles((b) => [...b, { who: "worker", hi: by === "worker" ? T[lang].itsMe : T[lang].no, en: "", source: "typed" }]);
       try {
         const { reply: r } = await api.heard(callback.id, by);
         setBubbles((b) => [...b, { who: "helpline", hi: r.hi, en: r.en, lines: r.lines, card: r.card }]);
         setReply(r);
         await speak(r);
       } catch {
-        setBanner({ kind: "failed", text: "नेटवर्क नहीं मिला", en: "No network" });
+        setBanner({ kind: "failed", key: "failed" });
       }
       setCallback(null);
       window.setTimeout(() => setMode((m) => (m === "callback" ? "ended" : m)), 3500);
     },
-    [callback, speak],
+    [callback, reply, speak],
   );
 
   const declineCallback = useCallback(() => {
@@ -636,32 +547,31 @@ export function Phone() {
     setListening(true);
     setInterim("");
     cue();
-    l.start({
-      onInterim: setInterim,
-      onFinal: (text, end) => {
-        setListening(false);
-        send(text, "voice", end);
+    l.start(
+      {
+        onInterim: setInterim,
+        onFinal: (text, end) => {
+          setListening(false);
+          send(text, "voice", end);
+        },
+        onSilence: () => {
+          setListening(false);
+          send(null, "silence");
+        },
+        onDenied: () => {
+          setListening(false);
+          setMicDenied(true);
+          setPanel("text");
+          setBanner({ kind: "denied", key: "denied" });
+        },
+        onFailed: (reason) => {
+          setListening(false);
+          setBanner({ kind: "listen_error", key: reason === "network" ? "needNet" : "notHeard" });
+        },
       },
-      onSilence: () => {
-        setListening(false);
-        send(null, "silence");
-      },
-      onDenied: () => {
-        setListening(false);
-        setMicDenied(true);
-        setPanel("text");
-        setBanner({ kind: "denied", text: "माइक बंद है, लिखकर या नंबर दबाकर जवाब दीजिए", en: "Microphone blocked, answer by typing or keypad" });
-      },
-      onFailed: (reason) => {
-        setListening(false);
-        setBanner({
-          kind: "listen_error",
-          text: reason === "network" ? "आवाज़ पहचानने के लिए इंटरनेट चाहिए" : "आवाज़ नहीं पहचान पाई, फिर बोलिए",
-          en: reason === "network" ? "Speech recognition needs internet" : "Could not recognise that, speak again",
-        });
-      },
-    });
-  }, [busy, listening, player, sarvam, send]);
+      chosen ?? "hi",
+    );
+  }, [busy, listening, player, sarvam, send, chosen]);
 
   const stopListening = useCallback(() => listener.current?.stop(), []);
 
@@ -692,6 +602,7 @@ export function Phone() {
   };
 
   const inCall = mode === "call";
+  const choosing = inCall && reply?.expect === "lang" && !busy;
   const yesNo = inCall && reply?.expect === "yesno" && !busy;
   const lastDelay = delays.length ? delays[delays.length - 1] : null;
   const receipt = bubbles.map((b) => b.card).find((c): c is ReceiptCard => c?.kind === "receipt");
@@ -703,306 +614,389 @@ export function Phone() {
   const lastWorker = [...bubbles].reverse().find((b) => b.who === "worker");
   const orb: OrbState = listening ? "listen" : busy ? "think" : speaking ? "speak" : "idle";
 
-  return (
-    <div className="page">
-      <section className={`phone mode-${mode}`} aria-label="Worker phone">
-        {mode === "home" && (
-          <div className="screen home">
-            <HomeArt />
-            <div className="home-copy">
-              <h1>मज़दूरी कहाँ?</h1>
-              <p className="home-line">बोलकर जानिए, पैसा कहाँ अटका है</p>
-              <p className="home-en">Find out by voice where your wage is stuck</p>
-            </div>
-            {banner && <Notice banner={banner} />}
-            <div className="home-cta">
-              <button className="call-button" onClick={giveMissedCall}>
-                <PhoneIcon /> मिस्ड कॉल दें
-              </button>
-              <p className="home-free">₹0 · हम वापस फ़ोन करेंगे</p>
-            </div>
+  const phone = (
+    <section className={`phone mode-${mode}`} aria-label="Worker phone">
+      {mode === "home" && (
+        <div className="screen home">
+          <div className="home-top">
+            <LangToggle value={uiLang} onChange={setUiLang} />
           </div>
-        )}
-
-        {(mode === "dialing" || mode === "missed") && (
-          <div className="screen callscreen center">
-            <Orb state="think" size="small" />
-            <h2>मज़दूरी कहाँ?</h2>
-            <p className="night-sub">{mode === "dialing" ? "कॉल लग रही है…" : "मिस्ड कॉल चली गई · ₹0"}</p>
+          <div className="home-art">
+            <Journey labels={[...page.journey]} />
           </div>
-        )}
-
-        {(mode === "incoming" || mode === "callback_ringing") && (
-          <div className="screen callscreen incoming">
-            <div className="incoming-top">
-              <p className="night-sub">{mode === "incoming" ? "वापस फ़ोन आ रहा है" : `शिकायत ${callback?.complaint_no ?? ""} पर ख़बर`}</p>
-              <h2>मज़दूरी कहाँ?</h2>
-            </div>
-            <Orb state="speak" />
-            <div className="incoming-actions">
-              <button className="round decline" onClick={mode === "incoming" ? decline : declineCallback} aria-label="Decline">
-                <HangUpIcon />
-                <span>काटें</span>
-              </button>
-              <button className="round accept" onClick={mode === "incoming" ? answer : answerCallback} aria-label="Answer">
-                <PhoneIcon />
-                <span>उठाएँ</span>
-              </button>
-            </div>
+          <div className="home-copy">
+            <h1>{T[uiLang].title}</h1>
+            <p className="home-line">{T[uiLang].homeLine}</p>
           </div>
-        )}
-
-        {(mode === "call" || mode === "callback") && (
-          <div className="screen callscreen call">
-            <header className="call-top">
-              <span className="call-pill">
-                <Mark className="call-mark" />
-                मज़दूरी कहाँ?
-                <span className="call-time">{clock(seconds)}</span>
-              </span>
-            </header>
-
-            {banner && <Notice banner={banner} onRetry={failed ? () => void deliver(failed) : undefined} />}
-
-            <div className={card ? "stage stage-card" : "stage"}>
-              <Orb state={orb} size={card ? "small" : "large"} />
-              {caption && (
-                <div className="caption" key={`${reply?.hi}-${segment}`}>
-                  {!card && previous && <p className="caption-prev">{previous.hi}</p>}
-                  <p className="caption-hi">{caption.hi}</p>
-                  <p className="caption-en">{caption.en}</p>
-                </div>
-              )}
-            </div>
-
-            {card && (
-              <div className="card-slot" key={card.kind}>
-                <CardView card={card} />
-              </div>
-            )}
-
-            {(listening || lastWorker) && (
-              <p className={listening ? "her live" : "her"} key={listening ? "live" : lastWorker?.hi}>
-                “{listening ? interim || "…" : lastWorker?.hi}”
-              </p>
-            )}
-
-            <div className="dock">
-              {mode === "callback" && askWho && (
-                <div className="quick">
-                  <button className="quick-yes" onClick={() => void whoAnswered("worker")}>
-                    <TickIcon /> हाँ, मैं हूँ
-                  </button>
-                  <button onClick={() => void whoAnswered("other")}>
-                    <CrossIcon /> नहीं
-                  </button>
-                </div>
-              )}
-              {yesNo && (
-                <div className="quick">
-                  <button className="quick-yes" onClick={() => send("हाँ", "typed")}>
-                    <TickIcon /> हाँ
-                  </button>
-                  <button onClick={() => send("नहीं", "typed")}>
-                    <CrossIcon /> नहीं
-                  </button>
-                </div>
-              )}
-              {inCall && panel === "text" && (
-                <form
-                  className="type-row"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    submitTyped();
-                  }}
-                >
-                  <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="यहाँ लिखिए · Type here" aria-label="Type your answer" autoFocus />
-                  <button type="submit" aria-label="Send">
-                    <SendIcon />
-                  </button>
-                </form>
-              )}
-              {inCall && panel === "keypad" && (
-                <div className="keypad">
-                  <div className={digits ? "keypad-display" : "keypad-display empty"}>{digits || "अंक दबाइए"}</div>
-                  <div className="keypad-grid">
-                    {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((k) => (
-                      <button key={k} onClick={() => setDigits((d) => (d + k).slice(0, 12))} aria-label={k}>
-                        {k}
-                      </button>
-                    ))}
-                    <button className="key-erase" onClick={() => setDigits((d) => d.slice(0, -1))} aria-label="Delete">
-                      <EraseIcon />
-                    </button>
-                    <button onClick={() => setDigits((d) => (d + "0").slice(0, 12))} aria-label="0">
-                      0
-                    </button>
-                    <button className="key-send" onClick={submitDigits} aria-label="Send">
-                      <SendIcon />
-                    </button>
-                  </div>
-                </div>
-              )}
-              {inCall && (
-                <div className="chips">
-                  <button className={panel === "text" ? "chip-btn on" : "chip-btn"} onClick={() => setPanel(panel === "text" ? "none" : "text")}>
-                    <KeyboardIcon /> लिखें
-                  </button>
-                  <button className={panel === "keypad" ? "chip-btn on" : "chip-btn"} onClick={() => setPanel(panel === "keypad" ? "none" : "keypad")}>
-                    <KeypadIcon /> नंबर
-                  </button>
-                  <button className="chip-btn" onClick={() => reply && void speak(reply)}>
-                    <RepeatIcon /> फिर सुनें
-                  </button>
-                  <button className="chip-btn" onClick={() => send("इंसान से बात", "typed")}>
-                    <PersonIcon /> इंसान
-                  </button>
-                </div>
-              )}
-              <div className="dock-row">
-                <button className="side-btn" onClick={() => setSheet(true)} aria-label="Conversation">
-                  <ListIcon />
-                  <span>बातचीत</span>
-                </button>
-                {inCall ? (
-                  <div className="talk-wrap">
-                    <button
-                      className={`talk${listening ? " listening" : ""}`}
-                      onPointerDown={onTalkDown}
-                      onPointerUp={onTalkUp}
-                      disabled={!canSpeak || busy}
-                      aria-label="बोलिए, press to speak"
-                    >
-                      <SpeakIcon />
-                    </button>
-                    <span className="talk-label">{listening ? "सुन रही हूँ" : busy ? "सोच रही हूँ" : speaking ? "बीच में बोलें" : "दबाकर बोलिए"}</span>
-                  </div>
-                ) : (
-                  <span />
-                )}
-                <button className="side-btn end" onClick={endCall} aria-label="End call">
-                  <HangUpIcon />
-                  <span>काटें</span>
-                </button>
-              </div>
-              {inCall && !canSpeak && !micDenied && (
-                <Notice banner={{ kind: "unsupported", text: "बोलने के लिए Chrome या Edge खोलिए, या लिखिए", en: "Open Chrome or Edge to speak, or type" }} />
-              )}
-            </div>
-
-            {sheet && <TranscriptSheet bubbles={bubbles} onClose={() => setSheet(false)} />}
-          </div>
-        )}
-
-        {mode === "ended" && (
-          <div className="screen ended">
-            <div className="ended-head">
-              <h2>कॉल ख़त्म</h2>
-              <p className="ended-time">{lastLength ? clock(lastLength) : ""}</p>
-            </div>
-            {banner && <Notice banner={banner} />}
-            {receipt && call?.complaint_no === receipt.no && (
-              <>
-                <ReceiptView card={receipt} />
-                <p className="ended-note">नई कॉल पर यह नंबर बोलकर स्थिति जानिए</p>
-              </>
-            )}
-            {call?.handed_over && (
-              <p className="ended-card">
-                <PersonIcon />
-                हमारे साथी इसी नंबर पर फ़ोन करेंगे
-              </p>
-            )}
+          {banner && <Notice banner={banner} lang={uiLang} />}
+          <div className="home-cta">
             <button className="call-button" onClick={giveMissedCall}>
-              <PhoneIcon /> फिर मिस्ड कॉल दें
+              <PhoneIcon /> {T[uiLang].call}
+            </button>
+            <p className="home-free">{T[uiLang].free}</p>
+          </div>
+        </div>
+      )}
+
+      {(mode === "dialing" || mode === "missed") && (
+        <div className="screen callscreen center">
+          <Orb state="think" size="small" />
+          <h2>{T[uiLang].title}</h2>
+          <p className="night-sub">{mode === "dialing" ? T[uiLang].dialing : T[uiLang].missed}</p>
+        </div>
+      )}
+
+      {(mode === "incoming" || mode === "callback_ringing") && (
+        <div className="screen callscreen incoming">
+          <div className="incoming-top">
+            <p className="night-sub">{mode === "incoming" ? T[uiLang].callingBack : `${T[uiLang].newsOn} · ${callback?.complaint_no ?? ""}`}</p>
+            <h2>{T[uiLang].title}</h2>
+          </div>
+          <Orb state="speak" />
+          <div className="incoming-actions">
+            <button className="round decline" onClick={mode === "incoming" ? decline : declineCallback} aria-label="Decline">
+              <HangUpIcon />
+              <span>{T[uiLang].decline}</span>
+            </button>
+            <button className="round accept" onClick={mode === "incoming" ? answer : answerCallback} aria-label="Answer">
+              <PhoneIcon />
+              <span>{T[uiLang].answer}</span>
             </button>
           </div>
-        )}
+        </div>
+      )}
+
+      {(mode === "call" || mode === "callback") && (
+        <div className="screen callscreen call">
+          <header className="call-top">
+            <span className="call-pill">
+              <Mark className="call-mark" />
+              {t.title}
+              <span className="call-time">{clock(seconds)}</span>
+            </span>
+          </header>
+
+          {banner && <Notice banner={banner} lang={callLang} onRetry={failed ? () => void deliver(failed) : undefined} />}
+
+          <div className={card ? "stage stage-card" : "stage"}>
+            <Orb state={orb} size={card ? "small" : "large"} />
+            {caption && (
+              <div className="caption" key={`${reply?.hi}-${segment}`}>
+                {!card && previous && <p className="caption-prev">{previous[callLang]}</p>}
+                <p className="caption-hi">{caption[callLang]}</p>
+                <p className="caption-en">{caption[other(callLang)]}</p>
+              </div>
+            )}
+          </div>
+
+          {card && (
+            <div className="card-slot" key={card.kind}>
+              <CardView card={card} lang={callLang} />
+            </div>
+          )}
+
+          {(listening || lastWorker) && (
+            <p className={listening ? "her live" : "her"} key={listening ? "live" : lastWorker?.hi}>
+              “{listening ? interim || "…" : lastWorker?.hi}”
+            </p>
+          )}
+
+          <div className="dock">
+            {mode === "callback" && askWho && (
+              <div className="quick">
+                <button className="quick-yes" onClick={() => void whoAnswered("worker")}>
+                  <TickIcon /> {t.itsMe}
+                </button>
+                <button onClick={() => void whoAnswered("other")}>
+                  <CrossIcon /> {t.no}
+                </button>
+              </div>
+            )}
+            {choosing && (
+              <div className="quick">
+                <button onClick={() => send("हिंदी", "typed")} lang="hi">
+                  हिंदी
+                </button>
+                <button onClick={() => send("English", "typed")} lang="en">
+                  English
+                </button>
+              </div>
+            )}
+            {yesNo && (
+              <div className="quick">
+                <button className="quick-yes" onClick={() => send(callLang === "en" ? "yes" : "हाँ", "typed")}>
+                  <TickIcon /> {t.yes}
+                </button>
+                <button onClick={() => send(callLang === "en" ? "no" : "नहीं", "typed")}>
+                  <CrossIcon /> {t.no}
+                </button>
+              </div>
+            )}
+            {inCall && panel === "text" && (
+              <form
+                className="type-row"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  submitTyped();
+                }}
+              >
+                <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={t.typeHere} aria-label="Type your answer" autoFocus />
+                <button type="submit" aria-label="Send">
+                  <SendIcon />
+                </button>
+              </form>
+            )}
+            {inCall && panel === "keypad" && (
+              <div className="keypad">
+                <div className={digits ? "keypad-display" : "keypad-display empty"}>{digits || t.pressDigits}</div>
+                <div className="keypad-grid">
+                  {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((k) => (
+                    <button key={k} onClick={() => setDigits((d) => (d + k).slice(0, 12))} aria-label={k}>
+                      {k}
+                    </button>
+                  ))}
+                  <button className="key-erase" onClick={() => setDigits((d) => d.slice(0, -1))} aria-label="Delete">
+                    <EraseIcon />
+                  </button>
+                  <button onClick={() => setDigits((d) => (d + "0").slice(0, 12))} aria-label="0">
+                    0
+                  </button>
+                  <button className="key-send" onClick={submitDigits} aria-label="Send">
+                    <SendIcon />
+                  </button>
+                </div>
+              </div>
+            )}
+            {inCall && (
+              <div className="chips">
+                <button className={panel === "text" ? "chip-btn on" : "chip-btn"} onClick={() => setPanel(panel === "text" ? "none" : "text")}>
+                  <KeyboardIcon /> {t.type}
+                </button>
+                <button className={panel === "keypad" ? "chip-btn on" : "chip-btn"} onClick={() => setPanel(panel === "keypad" ? "none" : "keypad")}>
+                  <KeypadIcon /> {t.keypad}
+                </button>
+                <button className="chip-btn" onClick={() => reply && void speak(reply)}>
+                  <RepeatIcon /> {t.replay}
+                </button>
+                <button className="chip-btn" onClick={() => send(t.humanPhrase, "typed")}>
+                  <PersonIcon /> {t.human}
+                </button>
+              </div>
+            )}
+            <div className="dock-row">
+              <button className="side-btn" onClick={() => setSheet(true)} aria-label="Conversation">
+                <ListIcon />
+                <span>{t.conversation}</span>
+              </button>
+              {inCall ? (
+                <div className="talk-wrap">
+                  <button
+                    className={`talk${listening ? " listening" : ""}`}
+                    onPointerDown={onTalkDown}
+                    onPointerUp={onTalkUp}
+                    disabled={!canSpeak || busy}
+                    aria-label="Press to speak"
+                  >
+                    <SpeakIcon />
+                  </button>
+                  <span className="talk-label">{listening ? t.listening : busy ? t.thinking : speaking ? t.interrupt : t.hold}</span>
+                </div>
+              ) : (
+                <span />
+              )}
+              <button className="side-btn end" onClick={endCall} aria-label="End call">
+                <HangUpIcon />
+                <span>{t.end}</span>
+              </button>
+            </div>
+            {inCall && !canSpeak && !micDenied && <Notice banner={{ kind: "unsupported", key: "unsupported" }} lang={callLang} />}
+          </div>
+
+          {sheet && <TranscriptSheet bubbles={bubbles} lang={callLang} onClose={() => setSheet(false)} />}
+        </div>
+      )}
+
+      {mode === "ended" && (
+        <div className="screen ended">
+          <div className="ended-head">
+            <h2>{t.ended}</h2>
+            <p className="ended-time">{lastLength ? clock(lastLength) : ""}</p>
+          </div>
+          {banner && <Notice banner={banner} lang={callLang} />}
+          {receipt && call?.complaint_no === receipt.no && (
+            <>
+              <ReceiptView card={receipt} lang={callLang} />
+              <p className="ended-note">{t.sayNumber}</p>
+            </>
+          )}
+          {call?.handed_over && (
+            <p className="ended-card">
+              <PersonIcon />
+              {t.colleague}
+            </p>
+          )}
+          <button className="call-button" onClick={giveMissedCall}>
+            <PhoneIcon /> {t.callAgain}
+          </button>
+        </div>
+      )}
+    </section>
+  );
+
+  return (
+    <div className="site">
+      <header className="nav">
+        <a className="brand" href="/">
+          <Mark className="brand-mark" />
+          <b>Mazdoori Kahan?</b>
+          <span lang="hi">मज़दूरी कहाँ?</span>
+        </a>
+        <nav className="nav-links">
+          <a href="#try">{page.try}</a>
+          <a href="#how">{page.how}</a>
+        </nav>
+        <LangToggle value={uiLang} onChange={setUiLang} dark />
+        <a className="nav-cta" href="/admin" target="_blank" rel="noreferrer">
+          {page.officials}
+        </a>
+      </header>
+
+      <section className="hero">
+        <div className="hero-copy">
+          <p className="hero-chip">
+            {page.chip}
+            <TickIcon />
+          </p>
+          <h1>
+            {page.h1} <span>{page.h1b}</span>
+          </h1>
+          <p className="hero-lede">{page.lede}</p>
+          <div className="hero-cta">
+            <a className="btn-light" href="#try">
+              {page.cta}
+            </a>
+            <a className="link-light" href="/admin" target="_blank" rel="noreferrer">
+              {page.cta2}
+            </a>
+          </div>
+        </div>
+        <div className="hero-art">
+          <Journey labels={[...page.journey]} />
+        </div>
       </section>
 
-      <aside className="guide">
-        <div className="guide-head">
-          <h2>Try the call</h2>
-          <p>Speak the phrases, or tap them once the call starts.</p>
-        </div>
-        <ol className="rail">
-          <li>
-            <span className="rail-no">1</span>
-            <div className="rail-body">
-              <span className="rail-act">
-                Press <b lang="hi">मिस्ड कॉल दें</b>, then <b lang="hi">उठाएँ</b>
-              </span>
-            </div>
-          </li>
-          <li>
-            <span className="rail-no">2</span>
-            <div className="rail-body">
-              <Phrase text="हाँ" onSay={sayPhrase} live={inCall} />
-              <Phrase text="अक्टूबर में दस दिन तालाब खुदाई की, पैसा नहीं आया" onSay={sayPhrase} live={inCall} />
-            </div>
-          </li>
-          <li>
-            <span className="rail-no">3</span>
-            <div className="rail-body">
-              <Phrase text="कमला देवी, खैरपुर" onSay={sayPhrase} live={inCall} />
-              <Phrase text="चार आठ दो छह" onSay={sayPhrase} live={inCall} />
-            </div>
-          </li>
-          <li>
-            <span className="rail-no">4</span>
-            <div className="rail-body">
-              <Phrase text="हाँ, लिख दो" onSay={sayPhrase} live={inCall} />
-              <Phrase text="नहीं, बारह दिन" onSay={sayPhrase} live={inCall} />
-              <Phrase text="हाँ" onSay={sayPhrase} live={inCall} />
-            </div>
-          </li>
-          <li>
-            <span className="rail-no">5</span>
-            <div className="rail-body">
-              <Phrase text="हाँ" onSay={sayPhrase} live={inCall} />
-              <Phrase text="बस" onSay={sayPhrase} live={inCall} />
-              <span className="rail-act">
-                then press <b>Payment re-sent</b> on the{" "}
-                <a href="/admin" target="_blank" rel="noreferrer">
-                  dashboard
-                </a>
-              </span>
-            </div>
-          </li>
-        </ol>
-
-        <div className="guide-status">
-          <span className={sarvam ? "dot dot-go" : "dot dot-warn"} />
-          {sarvam ? "Sarvam voice on" : "Sarvam key not set · browser voice"}
-          {lastDelay !== null && <span className="guide-delay">reply {lastDelay.toFixed(2)} s · median {median(delays).toFixed(2)} s</span>}
-        </div>
-
-        <details className="workers">
-          <summary>
-            Demo workers <span>{demo?.workers.length ?? 12} made-up records · {demo ? formatDay(demo.today) : ""}</span>
-          </summary>
-          <ul>
-            {demo?.workers.map((w) => (
-              <li key={w.id}>
-                <b lang="hi">{w.name_hi}</b>
-                <span className="worker-place" lang="hi">
-                  {w.village_hi}
-                </span>
-                <span className="digits">{w.phone_last4}</span>
-                <span className="status-chip">{w.status}</span>
+      <section className="demo" id="try">
+        <div className="demo-copy">
+          <h2>{page.demoTitle}</h2>
+          <p className="demo-lede">{page.demoLede}</p>
+          <ol className="rail">
+            <li>
+              <span className="rail-no">1</span>
+              <div className="rail-body">
+                <span className="rail-act">{page.step1}</span>
+              </div>
+            </li>
+            {PHRASES[callLang].map((row, i) => (
+              <li key={i}>
+                <span className="rail-no">{i + 2}</span>
+                <div className="rail-body">
+                  {row.map((text) => (
+                    <button key={text} className={inCall ? "phrase live" : "phrase"} onClick={() => sayPhrase(text)} disabled={!inCall} lang={callLang}>
+                      {text}
+                    </button>
+                  ))}
+                  {i === PHRASES[callLang].length - 1 && (
+                    <span className="rail-act">
+                      {page.step5}{" "}
+                      <a href="/admin" target="_blank" rel="noreferrer">
+                        {page.dashboard}
+                      </a>
+                    </span>
+                  )}
+                </div>
               </li>
             ))}
-          </ul>
-        </details>
-      </aside>
-    </div>
-  );
-}
+          </ol>
+          <div className="guide-status">
+            <span className={sarvam ? "dot dot-go" : "dot dot-warn"} />
+            {page.status(sarvam)}
+            {lastDelay !== null && (
+              <span className="guide-delay">
+                reply {lastDelay.toFixed(2)} s · median {median(delays).toFixed(2)} s
+              </span>
+            )}
+          </div>
+          <details className="workers">
+            <summary>
+              {page.workers} <span>{page.workersNote}</span>
+            </summary>
+            <ul>
+              {demo?.workers.map((w) => (
+                <li key={w.id}>
+                  <b lang="hi">{uiLang === "en" ? w.name : w.name_hi}</b>
+                  <span className="worker-place">{uiLang === "en" ? w.village : w.village_hi}</span>
+                  <span className="digits">{w.phone_last4}</span>
+                  <span className="status-chip">{w.status}</span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        </div>
+        {phone}
+      </section>
 
-function Phrase({ text, onSay, live }: { text: string; onSay: (t: string) => void; live: boolean }) {
-  return (
-    <button className={live ? "phrase live" : "phrase"} onClick={() => onSay(text)} disabled={!live} lang="hi">
-      {text}
-    </button>
+      <section className="how" id="how">
+        {page.cards.map((c, i) => (
+          <article key={c.title} className="how-card">
+            <div className="how-art" aria-hidden="true">
+              {i === 0 && (
+                <div className="mini">
+                  <div className="mini-steps">
+                    <span className="ms done" />
+                    <span className="mr" />
+                    <span className="ms done" />
+                    <span className="mr" />
+                    <span className="ms stuck">
+                      <CrossIcon />
+                    </span>
+                    <span className="mr mr-dash" />
+                    <span className="ms todo" />
+                  </div>
+                  <p className="mini-caption">
+                    <b>₹3,600</b> {uiLang === "en" ? "returned by the bank" : "बैंक ने लौटाया"}
+                  </p>
+                </div>
+              )}
+              {i === 1 && (
+                <div className="mini mini-receipt">
+                  <span className="mini-tiles">
+                    {"MK1004".split("").map((ch, k) => (
+                      <span key={k}>{ch}</span>
+                    ))}
+                  </span>
+                  <span className="mini-stamp">{uiLang === "en" ? "RECEIVED" : "प्राप्त"}</span>
+                </div>
+              )}
+              {i === 2 && (
+                <div className="mini mini-call">
+                  <Orb state="speak" size="small" />
+                  <span className="mini-ask">{uiLang === "en" ? "Am I speaking with Kamla Devi ji?" : "क्या कमला देवी जी बात कर रही हैं?"}</span>
+                </div>
+              )}
+            </div>
+            <span className="how-no">0{i + 1}</span>
+            <h3>{c.title}</h3>
+            <p>{c.body}</p>
+          </article>
+        ))}
+      </section>
+
+      <footer className="foot">
+        <span className="foot-word" aria-hidden="true">
+          Mazdoori Kahan?
+        </span>
+        <p>{page.footer}</p>
+      </footer>
+    </div>
   );
 }

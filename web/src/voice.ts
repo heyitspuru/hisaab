@@ -1,4 +1,4 @@
-import { api } from "./api";
+import { api, type Lang } from "./api";
 
 interface RecognitionResult {
   isFinal: boolean;
@@ -42,7 +42,7 @@ export interface ListenHandlers {
 }
 
 export interface Listener {
-  start(h: ListenHandlers): void;
+  start(h: ListenHandlers, lang: Lang): void;
   stop(): void;
   abort(): void;
 }
@@ -50,14 +50,14 @@ export interface Listener {
 export class BrowserListener implements Listener {
   private rec: Recognition | null = null;
 
-  start(h: ListenHandlers) {
+  start(h: ListenHandlers, lang: Lang) {
     if (!RecognitionClass) return h.onFailed("unsupported");
     const rec = new RecognitionClass();
     this.rec = rec;
     let finalText = "";
     let speechEnd = 0;
     let failed = false;
-    rec.lang = "hi-IN";
+    rec.lang = lang === "en" ? "en-IN" : "hi-IN";
     rec.interimResults = true;
     rec.continuous = false;
     rec.maxAlternatives = 1;
@@ -112,7 +112,7 @@ export class SarvamListener implements Listener {
   private cleanup: (() => void) | null = null;
   private aborted = false;
 
-  async start(h: ListenHandlers) {
+  async start(h: ListenHandlers, lang: Lang) {
     this.aborted = false;
     let stream: MediaStream;
     try {
@@ -157,7 +157,7 @@ export class SarvamListener implements Listener {
       if (!heard) return h.onSilence();
       h.onInterim("…");
       try {
-        const { text } = await api.stt(new Blob(chunks, { type: recorder.mimeType }));
+        const { text } = await api.stt(new Blob(chunks, { type: recorder.mimeType }), lang);
         if (text.trim()) h.onFinal(text.trim(), speechEnd);
         else h.onSilence();
       } catch {
@@ -180,10 +180,14 @@ export class SarvamListener implements Listener {
 
 let hindiVoice: SpeechSynthesisVoice | null = null;
 
+let englishVoice: SpeechSynthesisVoice | null = null;
+
 function pickVoice() {
   const voices = window.speechSynthesis?.getVoices() ?? [];
   const hindi = voices.filter((v) => v.lang.toLowerCase().startsWith("hi"));
   hindiVoice = hindi.find((v) => /google|swara|madhur|kiyara|lekha/i.test(v.name)) ?? hindi[0] ?? null;
+  const english = voices.filter((v) => v.lang.toLowerCase().startsWith("en-in")).concat(voices.filter((v) => v.lang.toLowerCase().startsWith("en")));
+  englishVoice = english[0] ?? null;
 }
 
 if (typeof window !== "undefined" && window.speechSynthesis) {
@@ -274,8 +278,10 @@ export class Player {
         return resolve();
       }
       const u = new SpeechSynthesisUtterance(text);
-      u.lang = "hi-IN";
-      if (hindiVoice) u.voice = hindiVoice;
+      const devanagari = /[\u0900-\u097f]/.test(text);
+      u.lang = devanagari ? "hi-IN" : "en-IN";
+      const voice = devanagari ? hindiVoice : englishVoice;
+      if (voice) u.voice = voice;
       u.rate = 0.9;
       u.onstart = onStart;
       u.onend = () => resolve();
