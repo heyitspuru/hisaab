@@ -120,3 +120,9 @@ export const MoreIcon = (p: SVGProps<SVGSVGElement>) => (
     <circle cx="19" cy="12" r="1.25" fill="currentColor" />
   </svg>
 );
+
+export const ArrowIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <path d="M5 12h14M13 6l6 6-6 6" />
+  </svg>
+);

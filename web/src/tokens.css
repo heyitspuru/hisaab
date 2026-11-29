@@ -49,6 +49,10 @@
   --warn-glass: rgb(252 239 212 / 0.14);
   --stop-glass: rgb(255 235 232 / 0.14);
   --go-glass: rgb(227 246 230 / 0.12);
+  --nav-glass: rgb(255 255 255 / 0.92);
+  --nav-shadow: 0 0.75rem 2rem -1rem rgb(24 23 30 / 0.4), 0 0 0 0.0625rem rgb(24 23 30 / 0.06);
+  --hero-veil: rgb(255 255 255 / 0.08);
+  --seg-shadow: 0 0.0625rem 0.1875rem rgb(24 23 30 / 0.14);
   --lift: 0 0.75rem 1.5rem -0.75rem rgb(24 23 30 / 0.28), 0 0.125rem 0.25rem rgb(24 23 30 / 0.08);
 
   --font-hi: "Anek Latin Variable", "Anek Devanagari Variable", system-ui, sans-serif;

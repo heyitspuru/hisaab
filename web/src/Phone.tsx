@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, type Callback, type CallView, type Card, type DemoWorker, type Lang, type Line, NetworkError, type ReceiptCard, type Reply, type Source, type Turn } from "./api";
 import { CardView, Orb, type OrbState, ReceiptView } from "./cards";
 import {
+  ArrowIcon,
   CrossIcon,
   EraseIcon,
   HangUpIcon,
@@ -184,9 +185,9 @@ function MoreSheet({ title, items, onClose }: { title: string; items: MoreItem[]
   );
 }
 
-function LangToggle({ value, onChange, dark = false }: { value: Lang; onChange: (l: Lang) => void; dark?: boolean }) {
+function LangToggle({ value, onChange }: { value: Lang; onChange: (l: Lang) => void }) {
   return (
-    <div className={dark ? "lang-toggle dark" : "lang-toggle"} role="group" aria-label="Language">
+    <div className="lang-toggle" role="group" aria-label="Language">
       <button className={value === "en" ? "on" : undefined} onClick={() => onChange("en")}>
         English
       </button>
@@ -199,7 +200,8 @@ function LangToggle({ value, onChange, dark = false }: { value: Lang; onChange: 
 
 const PAGE = {
   en: {
-    officials: "Officials' dashboard",
+    how: "How it works",
+    navDash: "Dashboard",
     chip: "Hindi and English voice helpline · VB-G RAM G",
     h1: "Where are my wages?",
     h1b: "One call finds out.",
@@ -230,7 +232,8 @@ const PAGE = {
     footer: "Built for the Scaler × Wispr Flow India Runs on Voice hackathon. All records are made up.",
   },
   hi: {
-    officials: "अधिकारी डैशबोर्ड",
+    how: "कैसे काम करता है",
+    navDash: "डैशबोर्ड",
     chip: "हिंदी और अंग्रेज़ी आवाज़ हेल्पलाइन · वीबी-जी राम जी",
     h1: "मेरी मज़दूरी कहाँ है?",
     h1b: "एक कॉल में पता कीजिए।",
@@ -657,10 +660,13 @@ export function Phone() {
             <LangToggle value={uiLang} onChange={setUiLang} />
           </div>
           <div className="home-art">
-            <Journey labels={[...page.journey]} />
+            <Orb state="idle" />
           </div>
           <div className="home-copy">
-            <h1>{T[uiLang].title}</h1>
+            <h1>
+              <Mark className="home-mark" />
+              {T[uiLang].title}
+            </h1>
             <p className="home-line">{T[uiLang].homeLine}</p>
           </div>
           {banner && <Notice banner={banner} lang={uiLang} />}
@@ -869,22 +875,29 @@ export function Phone() {
   return (
     <div className="site">
       <header className="nav">
-        <a className="brand" href="/">
-          <Mark className="brand-mark" />
-          <b>Hisaab</b>
-          <span lang="hi">हिसाब</span>
-        </a>
-        <LangToggle value={uiLang} onChange={setUiLang} dark />
-        <a className="nav-cta" href="/admin" target="_blank" rel="noreferrer">
-          {page.officials}
-        </a>
+        <div className="nav-bar">
+          <a className="brand" href="/">
+            <Mark className="brand-mark" />
+            <b>Hisaab</b>
+          </a>
+          <nav className="nav-links">
+            <a href="#how">{page.how}</a>
+            <a href="/admin" target="_blank" rel="noreferrer">
+              {page.navDash}
+            </a>
+          </nav>
+          <LangToggle value={uiLang} onChange={setUiLang} />
+          <a className="nav-cta" href="#try">
+            {page.cta}
+          </a>
+        </div>
       </header>
 
       <section className="hero">
         <div className="hero-copy">
-          <p className="hero-chip">
+          <p className="hero-tag">
+            <span className="hero-dot" aria-hidden="true" />
             {page.chip}
-            <TickIcon />
           </p>
           <h1>
             {page.h1} <span>{page.h1b}</span>
@@ -893,8 +906,9 @@ export function Phone() {
           <div className="hero-cta">
             <a className="btn-light" href="#try">
               {page.cta}
+              <ArrowIcon />
             </a>
-            <a className="link-light" href="/admin" target="_blank" rel="noreferrer">
+            <a className="btn-ghost" href="/admin" target="_blank" rel="noreferrer">
               {page.cta2}
             </a>
           </div>
@@ -902,6 +916,7 @@ export function Phone() {
         <div className="hero-art">
           <Journey labels={[...page.journey]} />
         </div>
+        <div className="hero-ground" aria-hidden="true" />
       </section>
 
       <section className="demo" id="try">
