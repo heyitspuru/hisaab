@@ -11,10 +11,10 @@ from . import admin, voice
 from . import replies as R
 from .demo import PAYMENTS, WORKERS
 from .engine import start_call, take_turn
-from .law import DEMO_TODAY
+from .law import DEMO_TODAY, demo_now
 from .models import CallSession, ComplaintState, Event, Expect, Step
 from .seed import seed
-from .store import Store, now
+from .store import Store
 
 DATA_DIR = Path(os.environ.get("DATA_DIR", "data"))
 STATIC_DIR = Path(os.environ.get("STATIC_DIR", Path(__file__).resolve().parents[2] / "web" / "dist"))
@@ -123,7 +123,7 @@ def answer_callback(callback_id: int) -> dict:
         worker, payment = WORKERS[complaint.worker_id], PAYMENTS[complaint.worker_id]
         if callback["state"] == "ringing":
             store.set_callback_state(callback_id, "answered")
-            complaint.timeline.append(Event(at=now(), kind="callback_answered",
+            complaint.timeline.append(Event(at=demo_now(), kind="callback_answered",
                                             note="Worker answered the callback; Hindi message played"))
             store.save_complaint(complaint)
         reply = R.build(R.callback_message, worker, payment, complaint, expect=Expect.NONE, end=True)
@@ -177,13 +177,13 @@ def admin_action(no: str, body: ActionIn) -> dict:
                 "payment_resent": "Payment re-sent by the block office",
                 "resolved": "Marked resolved",
             }
-            complaint.timeline.append(Event(at=now(), kind=body.action, note=notes[body.action]))
+            complaint.timeline.append(Event(at=demo_now(), kind=body.action, note=notes[body.action]))
             if target == ComplaintState.RESENT:
                 complaint.resent_on = DEMO_TODAY
                 if complaint.callback_consent:
                     store.add_callback(worker.id, complaint.no)
                 else:
-                    complaint.timeline.append(Event(at=now(), kind="callback_skipped",
+                    complaint.timeline.append(Event(at=demo_now(), kind="callback_skipped",
                                                     note="No callback: the worker did not say yes to one"))
             store.save_complaint(complaint)
         return detail(no)

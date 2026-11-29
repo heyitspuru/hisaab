@@ -9,13 +9,12 @@ from .hindi import (
     date_display,
     date_en,
     date_words,
-    digits_words,
     money_display,
     money_words,
     number_words,
 )
 from .law import DEMO_TODAY, enquiry_due, resolution_due
-from .models import Complaint, ComplaintState, Draft, Expect, InputMode, Reply
+from .models import Complaint, ComplaintState, Draft, Expect, InputMode, Line, Reply
 
 MONTHS_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
              "November", "December"]
@@ -33,9 +32,6 @@ class Display:
     def num(self, n: int) -> str:
         return str(n)
 
-    def digits(self, s: str) -> str:
-        return s
-
     def code(self, s: str) -> str:
         return s
 
@@ -50,9 +46,6 @@ class Speech(Display):
     def num(self, n: int) -> str:
         return number_words(n)
 
-    def digits(self, s: str) -> str:
-        return digits_words(s)
-
     def code(self, s: str) -> str:
         return code_words(s)
 
@@ -61,21 +54,30 @@ DISPLAY, SPEECH = Display(), Speech()
 
 
 def build(template: Callable[..., Lines], *args, expect: Expect, input: InputMode = InputMode.VOICE,
-          end: bool = False) -> Reply:
+          end: bool = False, card: dict[str, str] | None = None) -> Reply:
     shown = template(DISPLAY, *args)
     spoken = template(SPEECH, *args)
     return Reply(
         hi=" ".join(hi for hi, _ in shown),
         en=" ".join(en for _, en in shown),
+        lines=[Line(hi=hi, en=en) for hi, en in shown],
         speech=[hi for hi, _ in spoken],
         expect=expect,
         input=input,
         end=end,
+        card=card,
     )
 
 
-def money_en(x: float) -> str:
-    return money_display(x)
+def acknowledgement_card(w: Worker, c: Complaint) -> dict[str, str]:
+    return {
+        "no": c.no,
+        "date": date_display(c.filed_on, year=True),
+        "officer": f"कार्यक्रम अधिकारी, {w.block_hi} ब्लॉक",
+        "officer_en": f"Programme Officer, {w.block_en} block",
+        "enquiry": date_display(enquiry_due(c.filed_on)),
+        "resolution": date_display(resolution_due(c.filed_on)),
+    }
 
 
 def greeting(f) -> Lines:
@@ -116,7 +118,7 @@ def problem_heard(f, month: int | None, days: int | None, work: tuple[str, str] 
     lines: Lines = []
     if bits_hi:
         lines.append((f"समझ गई: {' '.join(bits_hi)} का पैसा नहीं आया।",
-                      f"Understood: wages not received for {' '.join(reversed(bits_en))}."))
+                      f"Understood: wages not received for {', '.join(reversed(bits_en))}."))
     else:
         lines.append(("ठीक है, मैं आपका रिकॉर्ड देखती हूँ।", "All right, I will look up your record."))
     lines.append(("अपना नाम और गाँव बताइए।", "Please tell me your name and village."))
@@ -195,7 +197,7 @@ def handover(f) -> Lines:
 
 def compensation_line(f, amount: float) -> tuple[str, str]:
     return (f"क़ानून के हिसाब से {f.money(amount)} मुआवज़ा बनता है; मैंने इसे आपकी शिकायत में जोड़ दिया है।",
-            f"By law, {money_en(amount)} compensation is due; I have added it to your complaint.")
+            f"By law, {money_display(amount)} compensation is due; I have added it to your complaint.")
 
 
 def diagnosis_core(f, w: Worker, p: Payment) -> Lines:
@@ -204,19 +206,19 @@ def diagnosis_core(f, w: Worker, p: Payment) -> Lines:
         return [
             (f"{w.name_hi} जी, अच्छी ख़बर है। आपके {f.num(p.days)} दिन के काम के {f.money(p.amount)}, "
              f"{f.date(p.credited)} को आपके {p.bank_hi} खाते में जमा हो गए हैं।",
-             f"{w.name_en} ji, good news. Your {money_en(p.amount)} for {p.days} days of work was credited to your "
+             f"{w.name_en} ji, good news. Your {money_display(p.amount)} for {p.days} days of work was credited to your "
              f"{p.bank_en} account on {date_en(p.credited)}."),
             (code.fix_hi, code.fix_en),
         ]
     if code.stage == Stage.RETURNED:
         opening = (f"{w.name_hi} जी, आपके {f.num(p.days)} दिन के काम के {f.money(p.amount)}, "
                    f"{f.date(p.sent)} को भेजे गए थे, पर बैंक ने लौटा दिए।",
-                   f"{w.name_en} ji, your {money_en(p.amount)} for {p.days} days of work was sent on "
+                   f"{w.name_en} ji, your {money_display(p.amount)} for {p.days} days of work was sent on "
                    f"{date_en(p.sent)}, but the bank returned it.")
     elif code.stage == Stage.SENT_PENDING:
         opening = (f"{w.name_hi} जी, आपके {f.num(p.days)} दिन के काम के {f.money(p.amount)}, "
                    f"{f.date(p.sent)} को भेजे गए हैं।",
-                   f"{w.name_en} ji, your {money_en(p.amount)} for {p.days} days of work was sent on "
+                   f"{w.name_en} ji, your {money_display(p.amount)} for {p.days} days of work was sent on "
                    f"{date_en(p.sent)}.")
     elif code.stage == Stage.NO_ATTENDANCE:
         opening = (f"{w.name_hi} जी, {MONTHS_HI[p.work_month - 1]} के आपके {f.num(p.days)} दिन के काम का भुगतान नहीं बना।",
@@ -225,7 +227,7 @@ def diagnosis_core(f, w: Worker, p: Payment) -> Lines:
     else:
         opening = (f"{w.name_hi} जी, आपके {f.num(p.days)} दिन के काम के {f.money(p.amount)} अभी आपके खाते में "
                    f"नहीं भेजे गए हैं।",
-                   f"{w.name_en} ji, your {money_en(p.amount)} for {p.days} days of work has not been sent to your "
+                   f"{w.name_en} ji, your {money_display(p.amount)} for {p.days} days of work has not been sent to your "
                    f"account yet.")
     lines = [opening, (f"कारण: {code.reason_hi}", f"Reason: {code.reason_en}"),
              (f"अब क्या करें: {code.fix_hi}", f"What to do: {code.fix_en}")]
@@ -274,7 +276,7 @@ def draft_lines(f, w: Worker, p: Payment, d: Draft) -> Lines:
         (f"काम: {MONTHS_HI[d.month - 1]} में {f.num(d.days)} दिन {d.work_hi}।",
          f"Work: {d.work_en}, {d.days} days in {MONTHS_EN[d.month - 1]}."),
         (f"बकाया मज़दूरी: {f.money(p.unpaid)}। कारण: {p.code.label_hi}।",
-         f"Unpaid wages: {money_en(p.unpaid)}. Reason: {p.code.label_en}."),
+         f"Unpaid wages: {money_display(p.unpaid)}. Reason: {p.code.label_en}."),
     ]
     if p.compensation_act:
         lines.append(compensation_line(f, p.compensation_act))
@@ -424,7 +426,7 @@ def callback_message(f, w: Worker, p: Payment, c: Complaint) -> Lines:
         (f"{w.name_hi} जी, नमस्ते। मैं मज़दूरी कहाँ से बोल रही हूँ।",
          f"Namaste {w.name_en} ji, this is Mazdoori Kahan calling."),
         (f"आपकी शिकायत नंबर {f.code(c.no)} पर ब्लॉक ऑफ़िस ने आपके {f.money(p.amount)} आज दोबारा भेज दिए हैं।",
-         f"On your complaint {c.no}, the block office re-sent your {money_en(p.amount)} today."),
+         f"On your complaint {c.no}, the block office re-sent your {money_display(p.amount)} today."),
         ("कुछ दिनों में पासबुक या बैंक मित्र से पैसा देख लीजिए।",
          "Check your passbook or with the bank mitra in a few days."),
         ("पैसा न आए, तो हमें फिर फ़ोन कीजिए। धन्यवाद।", "If it does not arrive, call us again. Thank you."),

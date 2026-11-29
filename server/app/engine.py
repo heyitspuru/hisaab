@@ -1,10 +1,10 @@
 from collections.abc import Callable
-from datetime import datetime, timezone
 from typing import Protocol
 
 from . import replies as R
 from .codes import Stage
 from .demo import PAYMENTS, WORKERS, Payment, Worker
+from .law import demo_now
 from .models import (
     CallSession,
     Claim,
@@ -45,10 +45,6 @@ class Store(Protocol):
     def log_handover(self, session: CallSession, reason: str) -> None: ...
 
 
-def now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
-
-
 def start_call(call_id: str) -> CallSession:
     session = CallSession(id=call_id)
     say(session, R.build(R.greeting, expect=Expect.YESNO))
@@ -56,7 +52,7 @@ def start_call(call_id: str) -> CallSession:
 
 
 def say(s: CallSession, reply: Reply) -> Reply:
-    s.turns.append(Turn(who="helpline", hi=reply.hi, en=reply.en, at=now()))
+    s.turns.append(Turn(who="helpline", hi=reply.hi, en=reply.en, at=demo_now(), lines=reply.lines, card=reply.card))
     s.last = reply
     return reply
 
@@ -70,9 +66,12 @@ def take_turn(s: CallSession, seq: int, text: str | None, source: str, store: St
         reply = on_silence(s)
     else:
         u = understand(text)
-        s.turns.append(worker_turn(s, u, source))
+        turn = worker_turn(s, u, source)
+        s.turns.append(turn)
         s.silences = 0
+        known = s.worker_id
         reply = route(s, u, store)
+        note_match(s, turn, known)
     s.seq = seq
     s.answers = {seq: reply}
     return say(s, reply)
@@ -80,7 +79,7 @@ def take_turn(s: CallSession, seq: int, text: str | None, source: str, store: St
 
 def worker_turn(s: CallSession, u: Understanding, source: str) -> Turn:
     if s.step == Step.VERIFY_PHONE:
-        return Turn(who="worker", hi="•••• (फ़ोन के आख़िरी अंक)", en="last 4 phone digits (hidden)", at=now(),
+        return Turn(who="worker", hi="•••• (फ़ोन के आख़िरी अंक)", en="last 4 phone digits (hidden)", at=demo_now(),
                     source=source, understood="phone digits given")
     shown = [i for i in u.intents if s.last and s.last.expect == Expect.YESNO or i not in (Intent.YES, Intent.NO)]
     parts = sorted(INTENT_EN[i] for i in shown)
@@ -90,11 +89,23 @@ def worker_turn(s: CallSession, u: Understanding, source: str) -> Turn:
         parts.append(f"{u.days} days")
     if u.work:
         parts.append(u.work[1])
-    if u.digits and not u.days:
+    if len(u.digits) >= 4 and not u.days:
         parts.append(f"digits {u.digits}")
     understood = "; ".join(parts) or "no keywords found"
-    return Turn(who="worker", hi=u.text, en=f"Understood: {understood}", at=now(), source=source,
+    return Turn(who="worker", hi=u.text, en=f"Understood: {understood}", at=demo_now(), source=source,
                 understood=understood)
+
+
+def note_match(s: CallSession, turn: Turn, known: str | None) -> None:
+    if s.candidates and s.step == Step.DISAMBIGUATE:
+        found = f"{len(s.candidates)} workers named {WORKERS[s.candidates[0]].name_en}"
+    elif s.worker_id and s.worker_id != known and s.step == Step.VERIFY_PHONE:
+        found = f"matched {WORKERS[s.worker_id].name_en}, {WORKERS[s.worker_id].village_en}"
+    else:
+        return
+    base = "" if turn.understood == "no keywords found" else f"{turn.understood}; "
+    turn.understood = base + found
+    turn.en = f"Understood: {turn.understood}"
 
 
 def route(s: CallSession, u: Understanding, store: Store) -> Reply:
@@ -126,8 +137,8 @@ def on_silence(s: CallSession) -> Reply:
     last = s.last or R.build(R.greeting, expect=Expect.YESNO)
     if s.silences == 1:
         prefix = R.build(R.silence_prefix, expect=last.expect)
-        return Reply(hi=f"{prefix.hi} {last.hi}", en=f"{prefix.en} {last.en}", speech=prefix.speech + last.speech,
-                     expect=last.expect, input=last.input)
+        return Reply(hi=f"{prefix.hi} {last.hi}", en=f"{prefix.en} {last.en}", lines=prefix.lines + last.lines,
+                     speech=prefix.speech + last.speech, expect=last.expect, input=last.input, card=last.card)
     mode = InputMode.KEYPAD if last.expect in (Expect.DIGITS, Expect.COMPLAINT_NO) else InputMode.TEXT
     return R.build(R.silence_fallback, expect=last.expect, input=mode)
 
@@ -324,7 +335,9 @@ def file_complaint(s: CallSession, store: Store) -> Reply:
     complaint = store.file_complaint(s, s.draft)
     s.complaint_no = complaint.no
     goto(s, Step.CALLBACK_CONSENT)
-    return R.build(R.acknowledgement, WORKERS[s.worker_id], complaint, expect=Expect.YESNO)
+    worker = WORKERS[s.worker_id]
+    return R.build(R.acknowledgement, worker, complaint, expect=Expect.YESNO,
+                   card=R.acknowledgement_card(worker, complaint))
 
 
 def on_callback_consent(s: CallSession, u: Understanding, store: Store) -> Reply:

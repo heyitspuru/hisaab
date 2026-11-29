@@ -1,8 +1,8 @@
 import sqlite3
 import threading
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date, datetime, time, timedelta
 
-from .law import DEMO_TODAY
+from .law import DEMO_TODAY, IST, demo_now
 from .models import CallSession, Complaint, ComplaintState, Draft, Event
 
 FIRST_COMPLAINT = 1001
@@ -19,12 +19,9 @@ CREATE TABLE IF NOT EXISTS handovers (id INTEGER PRIMARY KEY AUTOINCREMENT, call
 
 
 def stamp(d: date, minute: int = 0) -> str:
-    moment = datetime.combine(d, time(10, 0), tzinfo=timezone(timedelta(hours=5, minutes=30)))
+    moment = datetime.combine(d, time(10, 0), tzinfo=IST)
     return (moment + timedelta(minutes=minute)).isoformat(timespec="milliseconds")
 
-
-def now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
 
 
 class Store:
@@ -79,7 +76,7 @@ class Store:
             filed_on=filed_on,
             draft=draft.model_copy(deep=True),
             call_id=session.id,
-            timeline=[Event(at=now() if filed_on == DEMO_TODAY else stamp(filed_on), kind="filed",
+            timeline=[Event(at=demo_now() if filed_on == DEMO_TODAY else stamp(filed_on), kind="filed",
                             note="Filed by voice on the helpline; acknowledgement read aloud")],
         )
         self.db.execute("INSERT INTO complaints (seq, no, worker_id, data) VALUES (?, ?, ?, ?)",
@@ -90,13 +87,13 @@ class Store:
     def set_callback_consent(self, no: str, consent: bool) -> None:
         c = self.complaint(no)
         c.callback_consent = consent
-        c.timeline.append(Event(at=now(), kind="callback_consent",
+        c.timeline.append(Event(at=demo_now(), kind="callback_consent",
                                 note="Said yes to a callback" if consent else "Said no to a callback"))
         self.save_complaint(c)
 
     def log_handover(self, session: CallSession, reason: str) -> None:
         self.db.execute("INSERT INTO handovers (call_id, worker_id, step, reason, created_at) VALUES (?, ?, ?, ?, ?)",
-                        (session.id, session.worker_id, session.step.value, reason, now()))
+                        (session.id, session.worker_id, session.step.value, reason, demo_now()))
         self.db.commit()
 
     def handovers(self) -> list[dict]:
@@ -105,7 +102,7 @@ class Store:
 
     def add_callback(self, worker_id: str, complaint_no: str) -> int:
         cur = self.db.execute("INSERT INTO callbacks (worker_id, complaint_no, state, created_at) VALUES (?, ?, ?, ?)",
-                              (worker_id, complaint_no, "ringing", now()))
+                              (worker_id, complaint_no, "ringing", demo_now()))
         self.db.commit()
         return cur.lastrowid
 

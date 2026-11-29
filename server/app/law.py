@@ -1,7 +1,8 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from decimal import ROUND_HALF_UP, Decimal
 
 DEMO_TODAY = date(2026, 11, 30)
+IST = timezone(timedelta(hours=5, minutes=30))
 WAGE_DUE_DAYS = 15
 COMPENSATION_FREE_DAYS = 16
 COMPENSATION_RATE = Decimal("0.0005")
@@ -37,3 +38,8 @@ def enquiry_due(filed: date) -> date:
 
 def resolution_due(filed: date) -> date:
     return filed + timedelta(days=RESOLUTION_DAYS)
+
+
+def demo_now() -> str:
+    clock = datetime.now(IST)
+    return datetime.combine(DEMO_TODAY, clock.timetz()).isoformat(timespec="milliseconds")

@@ -20,13 +20,20 @@ class InputMode(StrEnum):
     TEXT = "text"
 
 
+class Line(BaseModel):
+    hi: str
+    en: str
+
+
 class Reply(BaseModel):
     hi: str
     en: str
+    lines: list[Line]
     speech: list[str]
     expect: Expect
     input: InputMode = InputMode.VOICE
     end: bool = False
+    card: dict[str, str] | None = None
 
 
 class Step(StrEnum):
@@ -58,6 +65,8 @@ class Turn(BaseModel):
     at: str
     source: str | None = None
     understood: str | None = None
+    lines: list[Line] = []
+    card: dict[str, str] | None = None
 
 
 class Claim(BaseModel):
