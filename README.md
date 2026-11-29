@@ -27,7 +27,7 @@ No keys are needed. Without a key, speech recognition runs in the browser and th
 
 ## Try the hero flow
 
-Each line works by voice, by typing (**Type**), or with the keypad (**Keypad**). The steps use Hindi. The English call follows the list.
+Each line works by voice, by typing, or with the keypad. Typing and the keypad open from **More**. The steps use Hindi. The English call follows the list.
 
 1. Press **Give a missed call**. The call cuts itself, so it costs the worker nothing, and the helpline calls back. Press **Answer**.
 2. The helpline asks for a language, first in Hindi, then in English. Say **"हिंदी"** or press 1. For English, say **"English"** or press 2.
@@ -42,7 +42,7 @@ Each line works by voice, by typing (**Type**), or with the keypad (**Keypad**).
 
 In English, the same call takes **"English"**, **"yes"**, **"no wages for ten days of pond digging in October"**, **"Kamla Devi, Khairpur"**, **"four eight two six"**, **"yes, file it"**, **"no, twelve days"**, **"yes"**, **"yes"**, and **"that's all"**. Amounts are spoken as words, for example ₹43.20 as "43 rupees 20 paise". The callback uses the language the complaint was filed in.
 
-The call screen shows one sentence at a time with the other language below. The full conversation opens from **Conversation**. Say **"इंसान से बात"** or **"talk to a person"** at any step, or press **Person**, to hand over to a person. Without a microphone, tap the phrases beside the phone, type, or use the keypad.
+The call screen shows one sentence at a time in the picked language. **More** holds the keypad, typing, **Hear again**, **Talk to a person**, and the full conversation. Say **"इंसान से बात"** or **"talk to a person"** at any step to hand over to a person. Beside the phone, the page shows the next line to say, and you can tap it instead of speaking. Without a microphone, typing opens by itself.
 
 ### Demo workers
 
@@ -160,10 +160,10 @@ Measured on 29 Nov 2026 on an Apple Silicon Mac.
 | Hindi parser | 21 digit forms, 11 amounts, 6 day forms, 11 month spellings, 23 intents, and every number from 0 to 1,99,999 in steps of 7 read back from Hindi words | Passed |
 | Status templates | All 19 statuses: amount, days, date, reason, fix, compensation wording, no digits left in spoken text, and the wage track stop where the money stopped | Passed |
 | Full calls through the API | Language choice by voice and keypad, hero call with correction and callback in Hindi and in English, a callback answered by someone else, status check, handover, silence, misunderstanding, disambiguation, retry | Passed |
-| Clean clone with no `.env` | `git clone`, then `docker compose up --build` with no build cache | Worked: built in 32 s with base images already pulled, healthy 6 s after start, image 178 MB. Port 3000 was in use on the test machine, so the run published host port 3001. |
-| Browser run of the Docker build | Ardia browser CLI at 390×844 and 1440×900, with a scripted speech recognizer standing in for the microphone | Passed: language choice, the English hero call with a spoken correction, dashboard and complaint page, **Payment re-sent** ringing the phone, the who-is-speaking check and the English callback, a Hindi call at desktop size, silence, not understood twice, network failure with resend, reload with resume, microphone denied, and handover |
+| Clean clone with no `.env` | `git clone`, then `docker compose up --build` with no build cache | Worked: built in 15 s with base images already pulled, healthy 6 s after start, image 178 MB. Port 3000 was in use on the test machine, so the run published host port 3001. |
+| Browser run of the Docker build | Headless Chrome 158 driven by puppeteer-core at 390×844 and 1440×900, with a scripted speech recognizer standing in for the microphone | Passed: language choice, the English hero call with a spoken correction, dashboard and complaint page, **Payment re-sent** ringing the phone, the who-is-speaking check and the English callback, a Hindi call at desktop size, silence, not understood twice, network failure with resend, reload with resume, microphone denied, and handover through **More** |
 | Sarvam key path | `/api/tts` in English, and `/api/stt` in English and Hindi, through the running container | All HTTP 200: 2.8 s of English audio in 1.0 s, the English transcript in 0.43 s, and the Hindi transcript in 0.39 s, word for word |
-| Reply delay readout | End of speech to start of reply audio, scripted input, recorded clips, local container | 0.14 to 0.17 s. Real recognition time is not included. |
+| Reply delay readout | End of speech to start of reply audio, scripted input, recorded clips, local container | 0.14 to 0.16 s. Real recognition time is not included. |
 | Real users | Job-card holders finishing the call unaided | Not measured yet |
 
 Run the tests:
