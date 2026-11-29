@@ -9,6 +9,7 @@ import {
   KeypadIcon,
   ListIcon,
   MicOffIcon,
+  MoreIcon,
   PersonIcon,
   PhoneIcon,
   RepeatIcon,
@@ -19,7 +20,7 @@ import {
 } from "./icons";
 import { Journey } from "./Journey";
 import { Mark } from "./Mark";
-import { PHRASES, type Strings, T } from "./strings";
+import { NEXT, type Strings, T } from "./strings";
 import { BrowserListener, cue, type Listener, Player, recognitionSupported, recorderSupported, Ringer, SarvamListener } from "./voice";
 
 type Mode = "home" | "dialing" | "missed" | "incoming" | "call" | "ended" | "callback_ringing" | "callback";
@@ -73,12 +74,6 @@ function toBubbles(turns: Turn[]): Bubble[] {
   return turns.map((t) => ({ who: t.who, hi: t.hi, en: t.en, lines: t.lines, card: t.card, source: t.source }));
 }
 
-function median(values: number[]): number {
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-}
-
 function clock(seconds: number) {
   return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 }
@@ -110,10 +105,7 @@ function Notice({ banner, lang, onRetry }: { banner: Banner; lang: Lang; onRetry
   return (
     <div className={`notice notice-${BANNER_TONE[banner.kind]}`} role="status">
       <Icon />
-      <span className="notice-text">
-        {T[lang][banner.key]}
-        <span className="en">{T[other(lang)][banner.key]}</span>
-      </span>
+      <span className="notice-text">{T[lang][banner.key]}</span>
       {banner.kind === "retrying" && (
         <span className="tries" aria-hidden="true">
           {RETRY_DELAYS.map((_, i) => (
@@ -141,9 +133,7 @@ function TranscriptSheet({ bubbles, lang, onClose }: { bubbles: Bubble[]; lang: 
       <div className="sheet" role="dialog" aria-label="Conversation">
         <span className="sheet-handle" />
         <div className="sheet-head">
-          <strong>
-            {T[lang].conversation} <span>{T[other(lang)].conversation}</span>
-          </strong>
+          <strong>{T[lang].conversation}</strong>
           <button className="sheet-close" onClick={onClose} aria-label="Close">
             <CrossIcon />
           </button>
@@ -152,10 +142,42 @@ function TranscriptSheet({ bubbles, lang, onClose }: { bubbles: Bubble[]; lang: 
           {bubbles.map((b, i) => (
             <div key={i} className={`line line-${b.who}`}>
               <p className="hi">{b.who === "helpline" && lang === "en" ? b.en : b.hi}</p>
-              <p className="en">{b.who === "helpline" && lang === "en" ? b.hi : b.en}</p>
             </div>
           ))}
           <div ref={end} />
+        </div>
+      </div>
+    </>
+  );
+}
+
+interface MoreItem {
+  icon: typeof SignalIcon;
+  label: string;
+  on?: boolean;
+  run: () => void;
+}
+
+function MoreSheet({ title, items, onClose }: { title: string; items: MoreItem[]; onClose: () => void }) {
+  return (
+    <>
+      <div className="sheet-backdrop" onClick={onClose} />
+      <div className="sheet" role="dialog" aria-label={title}>
+        <span className="sheet-handle" />
+        <div className="more-list">
+          {items.map(({ icon: Icon, label, on, run }) => (
+            <button
+              key={label}
+              className={on ? "on" : undefined}
+              onClick={() => {
+                run();
+                onClose();
+              }}
+            >
+              <Icon />
+              {label}
+            </button>
+          ))}
         </div>
       </div>
     </>
@@ -177,13 +199,11 @@ function LangToggle({ value, onChange, dark = false }: { value: Lang; onChange: 
 
 const PAGE = {
   en: {
-    try: "Try the call",
-    how: "How it works",
     officials: "Officials' dashboard",
     chip: "Hindi and English voice helpline · VB-G RAM G",
     h1: "Where are my wages?",
     h1b: "One call finds out.",
-    lede: "11.13 crore rural workers can't read their payment record. Hisaab tells them, in Hindi or English, where the wage is stuck, files a dated complaint, and calls back when the money moves.",
+    lede: "Hisaab tells a rural worker where her wage is stuck, files the complaint by voice, and calls back when the money moves.",
     cta: "Try the call",
     cta2: "See the officials' view",
     journey: [
@@ -193,28 +213,28 @@ const PAGE = {
       { title: "In her account", note: "Not yet", state: "todo" },
     ],
     demoTitle: "Try it as Kamla Devi",
-    demoLede: "Speak each phrase, or tap it once the call starts. The call asks for a language first.",
-    status: (s: boolean | null) => (s ? "Sarvam voice on" : "Sarvam key not set · browser speech and recorded clips"),
-    workers: "12 demo workers",
-    workersNote: "made-up records · demo date 30 Nov 2026",
-    step1: "Press the green button, then answer",
-    step5: "Then press Payment re-sent on the",
+    start: "Press the green button on the phone, then answer.",
+    say: "Say this, or tap it",
+    afterA: "Filed. Open the ",
     dashboard: "dashboard",
+    afterB: " and press Payment re-sent. Her phone will ring.",
+    ringing: "Her phone is ringing. Answer it.",
+    checking: "It checks who answered before it says anything.",
+    status: (s: boolean | null) => (s ? "Sarvam voice on" : "Sarvam key not set"),
+    workers: "12 demo workers",
     cards: [
-      { title: "Hear why it's stuck", body: "The bank's own return code, in plain words, with the one fix and the compensation the law sets." },
-      { title: "File it by voice", body: "A read-back you can correct by speaking, then a stamped receipt with the tracking number and both legal deadlines." },
-      { title: "Get a call back", body: "When an official re-sends the money, her phone rings. It checks who picked up before it says anything." },
+      { title: "Hear why it's stuck", body: "The bank's return code in plain words, with the one fix." },
+      { title: "File it by voice", body: "Correct it by speaking. Get a stamped receipt with both deadlines." },
+      { title: "Get a call back", body: "When the money is re-sent, her phone rings." },
     ],
     footer: "Built for the Scaler × Wispr Flow India Runs on Voice hackathon. All records are made up.",
   },
   hi: {
-    try: "कॉल आज़माइए",
-    how: "कैसे काम करता है",
     officials: "अधिकारी डैशबोर्ड",
     chip: "हिंदी और अंग्रेज़ी आवाज़ हेल्पलाइन · वीबी-जी राम जी",
     h1: "मेरी मज़दूरी कहाँ है?",
     h1b: "एक कॉल में पता कीजिए।",
-    lede: "11.13 करोड़ ग्रामीण मज़दूर अपना भुगतान रिकॉर्ड नहीं पढ़ पाते। हिसाब हिंदी या अंग्रेज़ी में बताता है कि पैसा कहाँ अटका है, बोलकर शिकायत लिखवाता है, और पैसा चलते ही वापस फ़ोन करता है।",
+    lede: "हिसाब मज़दूर को बताता है कि पैसा कहाँ अटका है, बोलकर शिकायत लिखता है, और पैसा चलते ही वापस फ़ोन करता है।",
     cta: "कॉल आज़माइए",
     cta2: "अधिकारियों का पन्ना",
     journey: [
@@ -224,17 +244,19 @@ const PAGE = {
       { title: "खाता", note: "अभी नहीं", state: "todo" },
     ],
     demoTitle: "कमला देवी बनकर आज़माइए",
-    demoLede: "हर वाक्य बोलिए, या कॉल शुरू होने पर उसे दबाइए। कॉल पहले भाषा पूछती है।",
-    status: (s: boolean | null) => (s ? "Sarvam आवाज़ चालू" : "Sarvam key not set · ब्राउज़र की आवाज़ और रिकॉर्ड की गई क्लिप"),
-    workers: "12 डेमो मज़दूर",
-    workersNote: "बनाए हुए रिकॉर्ड · डेमो तारीख़ 30 नवंबर 2026",
-    step1: "हरा बटन दबाइए, फिर उठाइए",
-    step5: "फिर इस पर Payment re-sent दबाइए:",
+    start: "फ़ोन पर हरा बटन दबाइए, फिर कॉल उठाइए।",
+    say: "यह बोलिए, या दबाइए",
+    afterA: "शिकायत दर्ज। अब ",
     dashboard: "डैशबोर्ड",
+    afterB: " पर Payment re-sent दबाइए, फ़ोन बजेगा।",
+    ringing: "फ़ोन बज रहा है। उठाइए।",
+    checking: "कुछ बताने से पहले पूछता है कि कौन बात कर रहा है।",
+    status: (s: boolean | null) => (s ? "Sarvam आवाज़ चालू" : "Sarvam key not set"),
+    workers: "12 डेमो मज़दूर",
     cards: [
-      { title: "जानिए क्यों अटका", body: "बैंक का अपना कोड, आसान शब्दों में, एक उपाय के साथ, और क़ानून के हिसाब से बनने वाला मुआवज़ा।" },
-      { title: "बोलकर शिकायत", body: "पढ़कर सुनाई गई शिकायत, जिसे बोलकर ठीक कर सकते हैं, फिर मुहर लगी पावती, नंबर और दोनों क़ानूनी तारीख़ों के साथ।" },
-      { title: "वापस फ़ोन", body: "अधिकारी पैसा दोबारा भेजें, तो फ़ोन बजता है। कुछ बताने से पहले पूछता है कि कौन बात कर रहा है।" },
+      { title: "जानिए क्यों अटका", body: "बैंक का कोड आसान शब्दों में, एक उपाय के साथ।" },
+      { title: "बोलकर शिकायत", body: "बोलकर ठीक कीजिए। दोनों तारीख़ों वाली मुहर लगी पावती पाइए।" },
+      { title: "वापस फ़ोन", body: "पैसा दोबारा भेजते ही फ़ोन बजता है।" },
     ],
     footer: "Scaler × Wispr Flow India Runs on Voice हैकाथॉन के लिए बनाया गया। सारे रिकॉर्ड बनाए हुए हैं।",
   },
@@ -255,6 +277,7 @@ export function Phone() {
   const [busy, setBusy] = useState(false);
   const [panel, setPanel] = useState<Panel>("none");
   const [sheet, setSheet] = useState(false);
+  const [more, setMore] = useState(false);
   const [banner, setBanner] = useState<Banner | null>(null);
   const [delays, setDelays] = useState<number[]>([]);
   const [failed, setFailed] = useState<Pending | null>(null);
@@ -391,6 +414,7 @@ export function Phone() {
     setSpeaking(false);
     setPanel("none");
     setSheet(false);
+    setMore(false);
     setAskWho(false);
     setBanner(null);
     setLastLength(Math.round((performance.now() - startedAt.current) / 1000));
@@ -498,6 +522,7 @@ export function Phone() {
     if (!callback) return;
     ringer.stop();
     setMode("callback");
+    setCall(null);
     setBubbles([]);
     setReply(null);
     try {
@@ -611,9 +636,18 @@ export function Phone() {
   const lines = reply?.lines ?? [];
   const at = Math.min(segment, lines.length - 1);
   const caption = lines[at];
-  const previous = at > 0 ? lines[at - 1] : undefined;
   const lastWorker = [...bubbles].reverse().find((b) => b.who === "worker");
   const orb: OrbState = listening ? "listen" : busy ? "think" : speaking ? "speak" : "idle";
+  const filed = mode === "ended" && !!call?.complaint_no;
+  const nextLines = inCall ? (NEXT[callLang][call?.step ?? ""] ?? []) : [];
+  const hint = mode === "callback_ringing" ? page.ringing : mode === "callback" ? page.checking : page.start;
+  const moreItems: MoreItem[] = [
+    { icon: KeypadIcon, label: t.keypad, on: panel === "keypad", run: () => setPanel(panel === "keypad" ? "none" : "keypad") },
+    { icon: KeyboardIcon, label: t.type, on: panel === "text", run: () => setPanel(panel === "text" ? "none" : "text") },
+    { icon: RepeatIcon, label: t.replay, run: () => reply && void speak(reply) },
+    { icon: PersonIcon, label: t.human, run: () => send(t.humanPhrase, "typed") },
+    { icon: ListIcon, label: t.conversation, run: () => setSheet(true) },
+  ];
 
   const phone = (
     <section className={`phone mode-${mode}`} aria-label="Worker phone">
@@ -683,9 +717,8 @@ export function Phone() {
             <Orb state={orb} size={card ? "small" : "large"} />
             {caption && (
               <div className="caption" key={`${reply?.hi}-${segment}`}>
-                {!card && previous && <p className="caption-prev">{previous[callLang]}</p>}
                 <p className="caption-hi">{caption[callLang]}</p>
-                <p className="caption-en">{caption[other(callLang)]}</p>
+                {reply?.expect === "lang" && <p className="caption-en">{caption[other(callLang)]}</p>}
               </div>
             )}
           </div>
@@ -768,27 +801,15 @@ export function Phone() {
                 </div>
               </div>
             )}
-            {inCall && (
-              <div className="chips">
-                <button className={panel === "text" ? "chip-btn on" : "chip-btn"} onClick={() => setPanel(panel === "text" ? "none" : "text")}>
-                  <KeyboardIcon /> {t.type}
-                </button>
-                <button className={panel === "keypad" ? "chip-btn on" : "chip-btn"} onClick={() => setPanel(panel === "keypad" ? "none" : "keypad")}>
-                  <KeypadIcon /> {t.keypad}
-                </button>
-                <button className="chip-btn" onClick={() => reply && void speak(reply)}>
-                  <RepeatIcon /> {t.replay}
-                </button>
-                <button className="chip-btn" onClick={() => send(t.humanPhrase, "typed")}>
-                  <PersonIcon /> {t.human}
-                </button>
-              </div>
-            )}
             <div className="dock-row">
-              <button className="side-btn" onClick={() => setSheet(true)} aria-label="Conversation">
-                <ListIcon />
-                <span>{t.conversation}</span>
-              </button>
+              {inCall ? (
+                <button className="side-btn" onClick={() => setMore(true)} aria-label={t.more}>
+                  <MoreIcon />
+                  <span>{t.more}</span>
+                </button>
+              ) : (
+                <span />
+              )}
               {inCall && canSpeak ? (
                 <div className="talk-wrap">
                   <button
@@ -813,6 +834,7 @@ export function Phone() {
             {inCall && !canSpeak && !micDenied && <Notice banner={{ kind: "unsupported", key: "unsupported" }} lang={callLang} />}
           </div>
 
+          {more && <MoreSheet title={t.more} items={moreItems} onClose={() => setMore(false)} />}
           {sheet && <TranscriptSheet bubbles={bubbles} lang={callLang} onClose={() => setSheet(false)} />}
         </div>
       )}
@@ -852,10 +874,6 @@ export function Phone() {
           <b>Hisaab</b>
           <span lang="hi">हिसाब</span>
         </a>
-        <nav className="nav-links">
-          <a href="#try">{page.try}</a>
-          <a href="#how">{page.how}</a>
-        </nav>
         <LangToggle value={uiLang} onChange={setUiLang} dark />
         <a className="nav-cta" href="/admin" target="_blank" rel="noreferrer">
           {page.officials}
@@ -889,48 +907,37 @@ export function Phone() {
       <section className="demo" id="try">
         <div className="demo-copy">
           <h2>{page.demoTitle}</h2>
-          <p className="demo-lede">{page.demoLede}</p>
-          <ol className="rail">
-            <li>
-              <span className="rail-no">1</span>
-              <div className="rail-body">
-                <span className="rail-act">{page.step1}</span>
-              </div>
-            </li>
-            {PHRASES[callLang].map((row, i) => (
-              <li key={i}>
-                <span className="rail-no">{i + 2}</span>
-                <div className="rail-body">
-                  {row.map((text) => (
-                    <button key={text} className={inCall ? "phrase live" : "phrase"} onClick={() => sayPhrase(text)} disabled={!inCall} lang={callLang}>
+          <div className="next" key={call?.step ?? mode}>
+            {inCall ? (
+              <>
+                <p className="next-label">{page.say}</p>
+                <div className="next-lines">
+                  {nextLines.map((text) => (
+                    <button key={text} className="phrase live" onClick={() => sayPhrase(text)} lang={/[\u0900-\u097f]/.test(text) ? "hi" : "en"}>
                       {text}
                     </button>
                   ))}
-                  {i === PHRASES[callLang].length - 1 && (
-                    <span className="rail-act">
-                      {page.step5}{" "}
-                      <a href="/admin" target="_blank" rel="noreferrer">
-                        {page.dashboard}
-                      </a>
-                    </span>
-                  )}
                 </div>
-              </li>
-            ))}
-          </ol>
+              </>
+            ) : filed ? (
+              <p className="next-label">
+                {page.afterA}
+                <a href="/admin" target="_blank" rel="noreferrer">
+                  {page.dashboard}
+                </a>
+                {page.afterB}
+              </p>
+            ) : (
+              <p className="next-label">{hint}</p>
+            )}
+          </div>
           <div className="guide-status">
             <span className={sarvam ? "dot dot-go" : "dot dot-warn"} />
             {page.status(sarvam)}
-            {lastDelay !== null && (
-              <span className="guide-delay">
-                reply {lastDelay.toFixed(2)} s · median {median(delays).toFixed(2)} s
-              </span>
-            )}
+            {lastDelay !== null && <span className="guide-delay">reply {lastDelay.toFixed(2)} s</span>}
           </div>
           <details className="workers">
-            <summary>
-              {page.workers} <span>{page.workersNote}</span>
-            </summary>
+            <summary>{page.workers}</summary>
             <ul>
               {demo?.workers.map((w) => (
                 <li key={w.id}>
@@ -985,7 +992,6 @@ export function Phone() {
                 </div>
               )}
             </div>
-            <span className="how-no">0{i + 1}</span>
             <h3>{c.title}</h3>
             <p>{c.body}</p>
           </article>

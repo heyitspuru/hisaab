@@ -17,7 +17,8 @@ export const T = {
     type: "लिखें",
     keypad: "नंबर",
     replay: "फिर सुनें",
-    human: "इंसान",
+    human: "इंसान से बात",
+    more: "और",
     end: "काटें",
     hold: "दबाकर बोलिए",
     listening: "सुन रही हूँ",
@@ -53,7 +54,7 @@ export const T = {
   },
   en: {
     title: "Hisaab",
-    homeLine: "Find out by voice where your wage is stuck",
+    homeLine: "Hear where your wage is stuck",
     call: "Give a missed call",
     callAgain: "Give a missed call again",
     free: "₹0 · we call you back",
@@ -66,8 +67,9 @@ export const T = {
     conversation: "Conversation",
     type: "Type",
     keypad: "Keypad",
-    replay: "Replay",
-    human: "Person",
+    replay: "Hear again",
+    human: "Talk to a person",
+    more: "More",
     end: "End",
     hold: "Hold to talk",
     listening: "Listening",
@@ -105,17 +107,31 @@ export const T = {
 
 export type Strings = (typeof T)["en"];
 
-export const PHRASES: Record<Lang, string[][]> = {
-  hi: [
-    ["हिंदी", "हाँ", "अक्टूबर में दस दिन तालाब खुदाई की, पैसा नहीं आया"],
-    ["कमला देवी, खैरपुर", "चार आठ दो छह"],
-    ["हाँ, लिख दो", "नहीं, बारह दिन", "हाँ"],
-    ["हाँ", "बस"],
-  ],
-  en: [
-    ["English", "yes", "no wages for ten days of pond digging in October"],
-    ["Kamla Devi, Khairpur", "four eight two six"],
-    ["yes, file it", "no, twelve days", "yes"],
-    ["yes", "that's all"],
-  ],
+export const NEXT: Record<Lang, Record<string, string[]>> = {
+  hi: {
+    language: ["हिंदी", "English"],
+    consent: ["हाँ"],
+    problem: ["अक्टूबर में दस दिन तालाब खुदाई की, पैसा नहीं आया"],
+    ask_name: ["कमला देवी, खैरपुर"],
+    verify_phone: ["चार आठ दो छह"],
+    offer_complaint: ["हाँ, लिख दो"],
+    readback: ["नहीं, बारह दिन", "हाँ"],
+    correction: ["बारह दिन"],
+    callback_consent: ["हाँ"],
+    ask_complaint_no: ["एम के एक शून्य शून्य चार"],
+    menu: ["बस"],
+  },
+  en: {
+    language: ["English", "हिंदी"],
+    consent: ["yes"],
+    problem: ["no wages for ten days of pond digging in October"],
+    ask_name: ["Kamla Devi, Khairpur"],
+    verify_phone: ["four eight two six"],
+    offer_complaint: ["yes, file it"],
+    readback: ["no, twelve days", "yes"],
+    correction: ["twelve days"],
+    callback_consent: ["yes"],
+    ask_complaint_no: ["M K one zero zero four"],
+    menu: ["that's all"],
+  },
 };
