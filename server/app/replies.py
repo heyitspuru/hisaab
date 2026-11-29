@@ -116,6 +116,38 @@ def wage_card(p: Payment, resent: bool = False) -> dict:
     }
 
 
+def draft_card(w: Worker, p: Payment, d: Draft, changed: list[str]) -> dict:
+    fields = [
+        ("नाम", "Name", w.name_hi, w.name_en, None),
+        ("गाँव", "Village", f"{w.village_hi}, {w.block_hi}", f"{w.village_en}, {w.block_en}", None),
+        ("काम", "Work", d.work_hi, d.work_en, "work"),
+        ("महीना", "Month", MONTHS_HI[d.month - 1], MONTHS_EN[d.month - 1], "month"),
+        ("दिन", "Days", str(d.days), str(d.days), "days"),
+        ("बकाया", "Unpaid", money_display(p.unpaid), money_display(p.unpaid), None),
+        ("कारण", "Reason", p.code.label_hi, p.code.label_en, None),
+    ]
+    return {
+        "kind": "draft",
+        "fields": [{"hi": hi, "en": en, "value": v, "value_en": ve, "changed": key in changed}
+                   for hi, en, v, ve, key in fields],
+    }
+
+
+def status_card(w: Worker, c: Complaint) -> dict:
+    order = [ComplaintState.FILED, ComplaintState.ENQUIRY, ComplaintState.RESENT, ComplaintState.RESOLVED]
+    reached = order.index(c.state)
+    steps = [("दर्ज", "Filed"), ("जाँच", "Enquiry"), ("पैसा भेजा", "Money sent"), ("समाधान", "Resolved")]
+    escalated = c.state != ComplaintState.RESOLVED and DEMO_TODAY > resolution_due(c.filed_on)
+    return {
+        "kind": "status",
+        "no": c.no,
+        "name": w.name_hi,
+        "filed": date_display(c.filed_on),
+        "escalated": "yes" if escalated else "",
+        "steps": [{"hi": hi, "en": en, "state": "done" if i <= reached else "todo"} for i, (hi, en) in enumerate(steps)],
+    }
+
+
 def acknowledgement_card(w: Worker, c: Complaint) -> dict:
     return {
         "kind": "receipt",

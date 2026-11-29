@@ -237,7 +237,8 @@ def on_verify_phone(s: CallSession, u: Understanding, store: Store) -> Reply:
     s.verified = True
     if s.purpose == "status" and s.status_no:
         goto(s, Step.MENU)
-        return R.build(R.complaint_status, worker, store.complaint(s.status_no), expect=Expect.FREE)
+        complaint = store.complaint(s.status_no)
+        return R.build(R.complaint_status, worker, complaint, expect=Expect.FREE, card=R.status_card(worker, complaint))
     return diagnose(s, store)
 
 
@@ -296,7 +297,15 @@ def apply_corrections(d: Draft, u: Understanding) -> list[str]:
 
 def readback_reply(s: CallSession) -> Reply:
     worker = WORKERS[s.worker_id]
-    return R.build(R.readback, worker, PAYMENTS[worker.id], s.draft, expect=Expect.YESNO)
+    payment = PAYMENTS[worker.id]
+    return R.build(R.readback, worker, payment, s.draft, expect=Expect.YESNO,
+                   card=R.draft_card(worker, payment, s.draft, []))
+
+
+def corrected_reply(s: CallSession, changed: list[str]) -> Reply:
+    worker = WORKERS[s.worker_id]
+    return R.build(R.corrected, s.draft, changed, expect=Expect.YESNO,
+                   card=R.draft_card(worker, PAYMENTS[worker.id], s.draft, changed))
 
 
 def on_offer(s: CallSession, u: Understanding, store: Store) -> Reply:
@@ -314,7 +323,7 @@ def on_readback(s: CallSession, u: Understanding, store: Store) -> Reply:
     changed = apply_corrections(s.draft, u)
     if changed:
         s.misses = 0
-        return R.build(R.corrected, s.draft, changed, expect=Expect.YESNO)
+        return corrected_reply(s, changed)
     if Intent.YES in u.intents:
         return file_complaint(s, store)
     if Intent.NO in u.intents:
@@ -327,7 +336,7 @@ def on_correction(s: CallSession, u: Understanding, store: Store) -> Reply:
     changed = apply_corrections(s.draft, u)
     if changed:
         goto(s, Step.READBACK)
-        return R.build(R.corrected, s.draft, changed, expect=Expect.YESNO)
+        return corrected_reply(s, changed)
     if Intent.YES in u.intents:
         return file_complaint(s, store)
     return miss(s, R.correction_again, R.correction_again, InputMode.TEXT, Expect.FREE)
@@ -360,7 +369,8 @@ def lookup_complaint(s: CallSession, u: Understanding, store: Store) -> Reply:
     s.status_no = complaint.no
     if s.verified and s.worker_id == complaint.worker_id:
         goto(s, Step.MENU)
-        return R.build(R.complaint_status, WORKERS[complaint.worker_id], complaint, expect=Expect.FREE)
+        worker = WORKERS[complaint.worker_id]
+        return R.build(R.complaint_status, worker, complaint, expect=Expect.FREE, card=R.status_card(worker, complaint))
     s.purpose = "status"
     s.worker_id = complaint.worker_id
     s.verified = False
