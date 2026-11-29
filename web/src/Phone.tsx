@@ -1,21 +1,44 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, type Callback, type CallView, type Card, type DemoWorker, type Line, NetworkError, type Reply, type Source, type Turn } from "./api";
 import {
+  api,
+  type Callback,
+  type CallView,
+  type Card,
+  type DemoWorker,
+  type DraftCard,
+  type Line,
+  NetworkError,
+  type ReceiptCard,
+  type Reply,
+  type Source,
+  type StatusCard,
+  type Turn,
+  type WageCard,
+} from "./api";
+import {
+  CrossIcon,
+  EraseIcon,
   HangUpIcon,
   KeyboardIcon,
   KeypadIcon,
-  MicIcon,
+  ListIcon,
+  MicOffIcon,
   PersonIcon,
   PhoneIcon,
   RepeatIcon,
   SendIcon,
-  SpeakerIcon,
+  SignalIcon,
+  SpeakIcon,
+  TickIcon,
 } from "./icons";
-import { BrowserListener, type Listener, Player, recognitionSupported, recorderSupported, Ringer, SarvamListener } from "./voice";
+import { Mark } from "./Mark";
+import { BrowserListener, cue, type Listener, Player, recognitionSupported, recorderSupported, Ringer, SarvamListener } from "./voice";
 
 type Mode = "home" | "dialing" | "missed" | "incoming" | "call" | "ended" | "callback_ringing" | "callback";
 type Panel = "none" | "text" | "keypad";
-type Banner = { kind: "denied" | "unsupported" | "retrying" | "failed" | "resumed" | "listen_error"; text: string; en: string };
+type BannerKind = "denied" | "unsupported" | "retrying" | "failed" | "resumed" | "listen_error" | "missed_call";
+type Banner = { kind: BannerKind; text: string; en: string; attempt?: number };
+type OrbState = "idle" | "listen" | "speak" | "think";
 
 interface Bubble {
   who: "worker" | "helpline";
@@ -62,63 +85,239 @@ function toBubbles(turns: Turn[]): Bubble[] {
   return turns.map((t) => ({ who: t.who, hi: t.hi, en: t.en, lines: t.lines, card: t.card, source: t.source }));
 }
 
-const LABELS = ["कारण:", "अब क्या करें:"];
-
-function HindiLine({ text }: { text: string }) {
-  const label = LABELS.find((l) => text.startsWith(l));
-  const cls = text.includes("मुआवज़ा बनता है") ? "hi line comp" : text.endsWith("?") ? "hi line ask" : "hi line";
-  if (!label) return <p className={cls}>{text}</p>;
-  return (
-    <p className={cls}>
-      <b>{label}</b>
-      {text.slice(label.length)}
-    </p>
-  );
-}
-
-function Receipt({ card }: { card: Card }) {
-  return (
-    <div className="receipt">
-      <p className="receipt-title">शिकायत की पावती · Acknowledgement</p>
-      <p className="receipt-no">{card.no}</p>
-      <dl>
-        <dt>तारीख़</dt>
-        <dd>{card.date}</dd>
-        <dt>अधिकारी</dt>
-        <dd>{card.officer}<span className="en">{card.officer_en}</span></dd>
-        <dt>जाँच</dt>
-        <dd>{card.enquiry} तक<span className="en">7 working days</span></dd>
-        <dt>समाधान</dt>
-        <dd>{card.resolution} तक<span className="en">15 days</span></dd>
-      </dl>
-    </div>
-  );
-}
-
-function HelplineText({ bubble }: { bubble: Bubble }) {
-  const lines = bubble.lines?.length ? bubble.lines : [{ hi: bubble.hi, en: bubble.en }];
-  if (!bubble.card) return <>{lines.map((l, i) => <HindiLine key={i} text={l.hi} />)}</>;
-  return (
-    <>
-      <HindiLine text={lines[0].hi} />
-      <Receipt card={bubble.card} />
-      <HindiLine text={lines[lines.length - 1].hi} />
-    </>
-  );
-}
-
 function median(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
-function formatClock(seconds: number) {
+function clock(seconds: number) {
   return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
 function formatDay(iso: string) {
   return new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+}
+
+function Orb({ state, size = "large" }: { state: OrbState; size?: "large" | "small" }) {
+  return (
+    <span className={`orb orb-${state} orb-${size}`} aria-hidden="true">
+      <span className="orb-ring" />
+      <span className="orb-ring orb-ring-late" />
+      <span className="orb-core" />
+    </span>
+  );
+}
+
+function WageView({ card }: { card: WageCard }) {
+  return (
+    <div className={`card wage tone-${card.tone}`}>
+      <div className="wage-head">
+        <span className="wage-amount">{card.amount}</span>
+        <span className="wage-work">
+          {card.days} दिन · {card.work_hi}
+        </span>
+      </div>
+      <ol className="track">
+        {card.track.map((stop) => (
+          <li key={stop.en} className={`stop stop-${stop.state}`}>
+            <span className="stop-mark">
+              {stop.state === "stuck" ? <CrossIcon /> : stop.state === "done" && card.tone === "done" ? <TickIcon /> : null}
+            </span>
+            <span className="stop-hi">{stop.hi}</span>
+            <span className="stop-date">{stop.date || stop.en}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="wage-stuck">
+        <span className="wage-dot" />
+        {card.stuck_hi}
+        {card.code && <span className="code-chip">{card.code}</span>}
+      </p>
+    </div>
+  );
+}
+
+function ReceiptView({ card }: { card: ReceiptCard }) {
+  return (
+    <div className="card receipt">
+      <span className="stamp" aria-hidden="true">
+        प्राप्त<small>RECEIVED</small>
+      </span>
+      <p className="receipt-title">शिकायत नंबर</p>
+      <p className="receipt-no">{card.no}</p>
+      <p className="receipt-meta">
+        {card.date} · {card.officer}
+      </p>
+      <ol className="due">
+        <li className="due-done">
+          <span className="due-mark" />
+          <b>आज</b>
+          <span>दर्ज</span>
+        </li>
+        <li>
+          <span className="due-mark" />
+          <b>{card.enquiry}</b>
+          <span>जाँच</span>
+        </li>
+        <li>
+          <span className="due-mark" />
+          <b>{card.resolution}</b>
+          <span>समाधान</span>
+        </li>
+      </ol>
+    </div>
+  );
+}
+
+function DraftView({ card }: { card: DraftCard }) {
+  return (
+    <div className="card draft">
+      <p className="card-title">शिकायत में लिखा</p>
+      <dl>
+        {card.fields.map((f) => (
+          <div key={f.en} className={f.changed ? "changed" : undefined}>
+            <dt>{f.hi}</dt>
+            <dd>{f.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+function StatusView({ card }: { card: StatusCard }) {
+  return (
+    <div className="card status">
+      <div className="wage-head">
+        <span className="status-no">{card.no}</span>
+        <span className="wage-work">
+          {card.name} · {card.filed}
+        </span>
+      </div>
+      <ol className="track">
+        {card.steps.map((step) => (
+          <li key={step.en} className={`stop stop-${step.state}`}>
+            <span className="stop-mark" />
+            <span className="stop-hi">{step.hi}</span>
+          </li>
+        ))}
+      </ol>
+      {card.escalated && (
+        <p className="wage-stuck status-escalated">
+          <span className="wage-dot" />
+          ज़िला स्तर पर भेजी गई
+        </p>
+      )}
+    </div>
+  );
+}
+
+function CardView({ card }: { card: Card }) {
+  if (card.kind === "wage") return <WageView card={card} />;
+  if (card.kind === "receipt") return <ReceiptView card={card} />;
+  if (card.kind === "draft") return <DraftView card={card} />;
+  return <StatusView card={card} />;
+}
+
+const BANNER_ICON: Record<BannerKind, typeof SignalIcon> = {
+  denied: MicOffIcon,
+  unsupported: MicOffIcon,
+  listen_error: SpeakIcon,
+  retrying: SignalIcon,
+  failed: SignalIcon,
+  resumed: TickIcon,
+  missed_call: PhoneIcon,
+};
+
+const BANNER_TONE: Record<BannerKind, string> = {
+  denied: "stop",
+  failed: "stop",
+  unsupported: "warn",
+  listen_error: "warn",
+  retrying: "warn",
+  missed_call: "warn",
+  resumed: "go",
+};
+
+function Notice({ banner, onRetry }: { banner: Banner; onRetry?: () => void }) {
+  const Icon = BANNER_ICON[banner.kind];
+  return (
+    <div className={`notice notice-${BANNER_TONE[banner.kind]}`} role="status">
+      <Icon />
+      <span className="notice-text">
+        {banner.text}
+        <span className="en">{banner.en}</span>
+      </span>
+      {banner.kind === "retrying" && (
+        <span className="tries" aria-hidden="true">
+          {RETRY_DELAYS.map((_, i) => (
+            <span key={i} className={i < (banner.attempt ?? 0) ? "on" : undefined} />
+          ))}
+        </span>
+      )}
+      {onRetry && (
+        <button className="notice-action" onClick={onRetry}>
+          फिर भेजें
+        </button>
+      )}
+    </div>
+  );
+}
+
+function TranscriptSheet({ bubbles, onClose }: { bubbles: Bubble[]; onClose: () => void }) {
+  const end = useRef<HTMLDivElement>(null);
+  useEffect(() => end.current?.scrollIntoView({ block: "end" }), []);
+  return (
+    <div className="sheet" role="dialog" aria-label="Conversation">
+      <div className="sheet-head">
+        <strong>
+          बातचीत <span>Conversation</span>
+        </strong>
+        <button className="sheet-close" onClick={onClose} aria-label="Close">
+          <CrossIcon />
+        </button>
+      </div>
+      <div className="sheet-body">
+        {bubbles.map((b, i) => (
+          <div key={i} className={`line line-${b.who}`}>
+            <p className="hi">{b.hi}</p>
+            <p className="en">{b.en}</p>
+          </div>
+        ))}
+        <div ref={end} />
+      </div>
+    </div>
+  );
+}
+
+function HomeArt() {
+  return (
+    <div className="home-art" aria-hidden="true">
+      <div className="mini">
+        <div className="mini-steps">
+          <span className="ms done" />
+          <span className="mr" />
+          <span className="ms done" />
+          <span className="mr" />
+          <span className="ms stuck">
+            <CrossIcon />
+          </span>
+          <span className="mr mr-dash" />
+          <span className="ms todo" />
+        </div>
+        <div className="mini-labels">
+          <span>काम</span>
+          <span>आदेश</span>
+          <span>बैंक</span>
+          <span>खाता</span>
+        </div>
+        <p className="mini-caption">
+          <b>₹3,600</b> बैंक ने लौटाया
+        </p>
+      </div>
+    </div>
+  );
 }
 
 export function Phone() {
@@ -128,17 +327,21 @@ export function Phone() {
   const [call, setCall] = useState<CallView | null>(null);
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
   const [reply, setReply] = useState<Reply | null>(null);
+  const [segment, setSegment] = useState(0);
   const [listening, setListening] = useState(false);
   const [interim, setInterim] = useState("");
   const [speaking, setSpeaking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [panel, setPanel] = useState<Panel>("none");
+  const [sheet, setSheet] = useState(false);
   const [banner, setBanner] = useState<Banner | null>(null);
   const [delays, setDelays] = useState<number[]>([]);
   const [failed, setFailed] = useState<Pending | null>(null);
   const [owner, setOwner] = useState<string | null>(() => readStore("local", OWNER_KEY));
   const [callback, setCallback] = useState<Callback | null>(null);
+  const [askWho, setAskWho] = useState(false);
   const [seconds, setSeconds] = useState(0);
+  const [lastLength, setLastLength] = useState(0);
   const [typed, setTyped] = useState("");
   const [digits, setDigits] = useState("");
   const [micDenied, setMicDenied] = useState(false);
@@ -148,30 +351,36 @@ export function Phone() {
   const listener = useRef<Listener | null>(null);
   const seqRef = useRef(0);
   const holdStart = useRef(0);
-  const scroller = useRef<HTMLDivElement>(null);
   const callIdRef = useRef<string | null>(null);
 
   const canSpeak = !micDenied && (sarvam ? recorderSupported : recognitionSupported);
 
   useEffect(() => {
     void player.load();
-    api.status().then((s) => {
-      setSarvam(s.sarvam);
-      player.sarvam = s.sarvam;
-    }).catch(() => setSarvam(false));
+    api
+      .status()
+      .then((s) => {
+        setSarvam(s.sarvam);
+        player.sarvam = s.sarvam;
+      })
+      .catch(() => setSarvam(false));
     api.demo().then(setDemo).catch(() => setDemo(null));
     const saved = readStore("session", CALL_KEY);
     if (saved) {
-      api.getCall(saved).then((view) => {
-        if (view.ended) return writeStore("session", CALL_KEY, null);
-        callIdRef.current = view.id;
-        seqRef.current = view.seq;
-        setCall(view);
-        setBubbles(toBubbles(view.turns));
-        setReply(view.reply);
-        setMode("call");
-        setBanner({ kind: "resumed", text: "कॉल वहीं से फिर जुड़ गई जहाँ छूटी थी।", en: "Call resumed where it left off." });
-      }).catch(() => writeStore("session", CALL_KEY, null));
+      api
+        .getCall(saved)
+        .then((view) => {
+          if (view.ended) return writeStore("session", CALL_KEY, null);
+          callIdRef.current = view.id;
+          seqRef.current = view.seq;
+          setCall(view);
+          setBubbles(toBubbles(view.turns));
+          setReply(view.reply);
+          setSegment(Math.max(0, (view.reply?.lines.length ?? 1) - 1));
+          setMode("call");
+          setBanner({ kind: "resumed", text: "कॉल वहीं से फिर जुड़ गई", en: "Call resumed where it left off" });
+        })
+        .catch(() => writeStore("session", CALL_KEY, null));
     }
     return () => {
       player.stop();
@@ -179,10 +388,6 @@ export function Phone() {
       listener.current?.abort();
     };
   }, [player, ringer]);
-
-  useEffect(() => {
-    scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
-  }, [bubbles, interim]);
 
   useEffect(() => {
     if (mode !== "call" && mode !== "callback") return;
@@ -199,6 +404,7 @@ export function Phone() {
         const { callback: ringing } = await api.ringing(owner);
         if (alive && ringing) {
           setCallback(ringing);
+          setBanner(null);
           setMode("callback_ringing");
           ringer.start();
         }
@@ -223,19 +429,28 @@ export function Phone() {
       ringer.stop();
       void api.missed(callback.id);
       setCallback(null);
-      setBanner({ kind: "failed", text: "मिस्ड कॉल: मज़दूरी कहाँ। शिकायत नंबर बोलकर स्थिति पूछ सकते हैं।", en: "Missed call from Mazdoori Kahan." });
+      setBanner({ kind: "missed_call", text: "हेल्पलाइन की कॉल छूट गई", en: "You missed the helpline's call" });
       setMode("ended");
     }, 30000);
     return () => window.clearTimeout(timer);
   }, [mode, callback, ringer]);
 
-  const speak = useCallback(async (r: Reply, t0?: number) => {
-    setSpeaking(true);
-    await player.play(r.speech, () => {
-      if (t0 !== undefined) setDelays((d) => [...d, (performance.now() - t0) / 1000]);
-    });
-    setSpeaking(false);
-  }, [player]);
+  const speak = useCallback(
+    async (r: Reply, t0?: number) => {
+      setSpeaking(true);
+      setSegment(0);
+      await player.play(
+        r.speech,
+        () => {
+          if (t0 !== undefined) setDelays((d) => [...d, (performance.now() - t0) / 1000]);
+        },
+        setSegment,
+      );
+      setSegment(Math.max(0, r.lines.length - 1));
+      setSpeaking(false);
+    },
+    [player],
+  );
 
   const endCall = useCallback(() => {
     listener.current?.abort();
@@ -243,64 +458,72 @@ export function Phone() {
     setListening(false);
     setSpeaking(false);
     setPanel("none");
+    setSheet(false);
+    setAskWho(false);
+    setLastLength(seconds);
     writeStore("session", CALL_KEY, null);
     setMode("ended");
-  }, [player]);
+  }, [player, seconds]);
 
-  const applyView = useCallback((view: CallView) => {
-    setCall(view);
-    setBubbles(toBubbles(view.turns));
-    setReply(view.reply);
-    if (view.worker_id) {
-      setOwner(view.worker_id);
-      writeStore("local", OWNER_KEY, view.worker_id);
-    }
-    const r = view.reply;
-    if (r?.input === "keypad") setPanel("keypad");
-    else if (r?.input === "text" && r.expect !== "yesno") setPanel("text");
-    else if (r && r.input === "voice" && canSpeak) setPanel("none");
-  }, [canSpeak]);
-
-  const deliver = useCallback(async (p: Pending) => {
-    const id = callIdRef.current;
-    if (!id) return;
-    setBusy(true);
-    setFailed(null);
-    for (let attempt = 0; attempt <= RETRY_DELAYS.length; attempt++) {
-      try {
-        const view = await api.turn(id, p.seq, p.text, p.source);
-        setBanner((b) => (b?.kind === "retrying" || b?.kind === "failed" ? null : b));
-        setBusy(false);
-        applyView(view);
-        if (view.reply) {
-          await speak(view.reply, p.t0);
-          if (view.reply.end) window.setTimeout(endCall, 600);
-        }
-        return;
-      } catch (err) {
-        if (!(err instanceof NetworkError) || attempt === RETRY_DELAYS.length) break;
-        setBanner({
-          kind: "retrying",
-          text: `नेटवर्क नहीं मिला। फिर से भेज रही हूँ… (${attempt + 1}/${RETRY_DELAYS.length})`,
-          en: `Network problem. Retrying (${attempt + 1}/${RETRY_DELAYS.length})`,
-        });
-        await sleep(RETRY_DELAYS[attempt]);
+  const applyView = useCallback(
+    (view: CallView) => {
+      setCall(view);
+      setBubbles(toBubbles(view.turns));
+      setReply(view.reply);
+      if (view.worker_id) {
+        setOwner(view.worker_id);
+        writeStore("local", OWNER_KEY, view.worker_id);
       }
-    }
-    setBusy(false);
-    setFailed(p);
-    setBanner({ kind: "failed", text: "नेटवर्क नहीं मिला। आपकी बात सुरक्षित है, दोबारा भेजिए।", en: "Could not reach the helpline. Your words are kept: send again." });
-  }, [applyView, speak, endCall]);
+      const r = view.reply;
+      if (r?.input === "keypad") setPanel("keypad");
+      else if (r?.input === "text" && r.expect !== "yesno") setPanel("text");
+      else if (r && r.input === "voice" && canSpeak) setPanel("none");
+    },
+    [canSpeak],
+  );
 
-  const send = useCallback((text: string | null, source: Source, t0 = performance.now()) => {
-    if (busy || !callIdRef.current) return;
-    player.stop();
-    seqRef.current += 1;
-    const p = { seq: seqRef.current, text, source, t0 };
-    if (text) setBubbles((b) => [...b, { who: "worker", hi: text, en: "…", source, pending: true }]);
-    setInterim("");
-    void deliver(p);
-  }, [busy, deliver, player]);
+  const deliver = useCallback(
+    async (p: Pending) => {
+      const id = callIdRef.current;
+      if (!id) return;
+      setBusy(true);
+      setFailed(null);
+      for (let attempt = 0; attempt <= RETRY_DELAYS.length; attempt++) {
+        try {
+          const view = await api.turn(id, p.seq, p.text, p.source);
+          setBanner((b) => (b?.kind === "retrying" || b?.kind === "failed" ? null : b));
+          setBusy(false);
+          applyView(view);
+          if (view.reply) {
+            await speak(view.reply, p.source === "voice" ? p.t0 : undefined);
+            if (view.reply.end) window.setTimeout(endCall, 600);
+          }
+          return;
+        } catch (err) {
+          if (!(err instanceof NetworkError) || attempt === RETRY_DELAYS.length) break;
+          setBanner({ kind: "retrying", text: "नेटवर्क नहीं मिला, फिर भेज रही हूँ", en: "No network, trying again", attempt: attempt + 1 });
+          await sleep(RETRY_DELAYS[attempt]);
+        }
+      }
+      setBusy(false);
+      setFailed(p);
+      setBanner({ kind: "failed", text: "नेटवर्क नहीं मिला। आपकी बात सुरक्षित है।", en: "No network. What you said is kept." });
+    },
+    [applyView, speak, endCall],
+  );
+
+  const send = useCallback(
+    (text: string | null, source: Source, t0 = performance.now()) => {
+      if (busy || !callIdRef.current) return;
+      player.stop();
+      seqRef.current += 1;
+      const p = { seq: seqRef.current, text, source, t0 };
+      if (text) setBubbles((b) => [...b, { who: "worker", hi: text, en: "…", source, pending: true }]);
+      setInterim("");
+      void deliver(p);
+    },
+    [busy, deliver, player],
+  );
 
   const giveMissedCall = useCallback(() => {
     setBanner(null);
@@ -316,6 +539,7 @@ export function Phone() {
     ringer.stop();
     setMode("call");
     setBubbles([]);
+    setReply(null);
     setDelays([]);
     setPanel(canSpeak ? "none" : "text");
     try {
@@ -326,7 +550,7 @@ export function Phone() {
       applyView(view);
       if (view.reply) await speak(view.reply);
     } catch {
-      setBanner({ kind: "failed", text: "हेल्पलाइन से नहीं जुड़ पाए। थोड़ी देर बाद फिर कोशिश कीजिए।", en: "Could not reach the helpline. Try again shortly." });
+      setBanner({ kind: "failed", text: "हेल्पलाइन से नहीं जुड़ पाए", en: "Could not reach the helpline" });
       setMode("home");
     }
   }, [ringer, canSpeak, applyView, speak]);
@@ -340,18 +564,40 @@ export function Phone() {
     if (!callback) return;
     ringer.stop();
     setMode("callback");
-    setDelays([]);
+    setBubbles([]);
+    setReply(null);
     try {
-      const { reply: r } = await api.answer(callback.id);
-      setBubbles([{ who: "helpline", hi: r.hi, en: r.en, lines: r.lines }]);
-      setReply(r);
-      await speak(r);
+      const { ask } = await api.answer(callback.id);
+      setBubbles([{ who: "helpline", hi: ask.hi, en: ask.en, lines: ask.lines }]);
+      setReply(ask);
+      setAskWho(true);
+      await speak(ask);
     } catch {
-      setBubbles([]);
+      setMode("ended");
     }
-    setCallback(null);
-    window.setTimeout(() => setMode((m) => (m === "callback" ? "ended" : m)), 4000);
   }, [callback, ringer, speak]);
+
+  const whoAnswered = useCallback(
+    async (by: "worker" | "other") => {
+      if (!callback) return;
+      setAskWho(false);
+      setBubbles((b) => [
+        ...b,
+        { who: "worker", hi: by === "worker" ? "हाँ, मैं हूँ" : "नहीं", en: by === "worker" ? "Yes, it's me" : "No", source: "typed" },
+      ]);
+      try {
+        const { reply: r } = await api.heard(callback.id, by);
+        setBubbles((b) => [...b, { who: "helpline", hi: r.hi, en: r.en, lines: r.lines, card: r.card }]);
+        setReply(r);
+        await speak(r);
+      } catch {
+        setBanner({ kind: "failed", text: "नेटवर्क नहीं मिला", en: "No network" });
+      }
+      setCallback(null);
+      window.setTimeout(() => setMode((m) => (m === "callback" ? "ended" : m)), 3500);
+    },
+    [callback, speak],
+  );
 
   const declineCallback = useCallback(() => {
     ringer.stop();
@@ -369,6 +615,7 @@ export function Phone() {
     listener.current = l;
     setListening(true);
     setInterim("");
+    cue();
     l.start({
       onInterim: setInterim,
       onFinal: (text, end) => {
@@ -383,14 +630,14 @@ export function Phone() {
         setListening(false);
         setMicDenied(true);
         setPanel("text");
-        setBanner({ kind: "denied", text: "माइक की इजाज़त नहीं मिली। नीचे लिखकर या नंबर दबाकर जवाब दीजिए।", en: "Microphone blocked. Answer by typing or with the keypad below." });
+        setBanner({ kind: "denied", text: "माइक बंद है, लिखकर या नंबर दबाकर जवाब दीजिए", en: "Microphone blocked, answer by typing or keypad" });
       },
       onFailed: (reason) => {
         setListening(false);
         setBanner({
           kind: "listen_error",
-          text: reason === "network" ? "आवाज़ पहचानने के लिए इंटरनेट चाहिए। फिर बोलिए या लिखिए।" : "आवाज़ नहीं पहचान पाई। फिर बोलिए या लिखिए।",
-          en: reason === "network" ? "Speech recognition needs internet. Speak again or type." : "Could not recognise speech. Speak again or type.",
+          text: reason === "network" ? "आवाज़ पहचानने के लिए इंटरनेट चाहिए" : "आवाज़ नहीं पहचान पाई, फिर बोलिए",
+          en: reason === "network" ? "Speech recognition needs internet" : "Could not recognise that, speak again",
         });
       },
     });
@@ -420,241 +667,314 @@ export function Phone() {
     setDigits("");
   };
 
+  const sayPhrase = (phrase: string) => {
+    if (mode === "call") send(phrase, "typed");
+  };
+
+  const inCall = mode === "call";
+  const yesNo = inCall && reply?.expect === "yesno" && !busy;
   const lastDelay = delays.length ? delays[delays.length - 1] : null;
-  const yesNo = reply?.expect === "yesno" && (reply.input !== "voice" || !canSpeak);
-  const ownerWorker = demo?.workers.find((w) => w.id === owner);
+  const receipt = bubbles.map((b) => b.card).find((c): c is ReceiptCard => c?.kind === "receipt");
+  const card = reply?.card ?? (receipt && inCall ? receipt : null);
+  const lines = reply?.lines ?? [];
+  const caption = lines[Math.min(segment, lines.length - 1)];
+  const lastWorker = [...bubbles].reverse().find((b) => b.who === "worker");
+  const orb: OrbState = listening ? "listen" : busy ? "think" : speaking ? "speak" : "idle";
 
   return (
     <div className="page">
       <section className={`phone mode-${mode}`} aria-label="Worker phone">
-        <div className="phone-status">
-          <span>{demo ? `Demo date ${formatDay(demo.today)}` : "मज़दूरी कहाँ?"}</span>
-          <span className={sarvam ? "chip chip-ok" : "chip chip-off"}>{sarvam === null ? "…" : sarvam ? "Sarvam on" : "Sarvam key not set"}</span>
-        </div>
-
         {mode === "home" && (
           <div className="screen home">
-            <div className="brand">
+            <HomeArt />
+            <div className="home-copy">
               <h1>मज़दूरी कहाँ?</h1>
-              <p className="brand-en">Mazdoori Kahan · "Where are my wages?"</p>
-              <p className="lead">मज़दूरी क्यों रुकी है, ठीक कैसे होगी, और शिकायत: सब फ़ोन पर, बोलकर।</p>
-              <p className="lead-en">Why your wage is stuck, the one fix, and a dated complaint, all by voice.</p>
+              <p className="home-line">आपकी मज़दूरी कहाँ अटकी है, बोलकर जानिए।</p>
+              <p className="home-en">Find out where your wage is stuck, by voice.</p>
             </div>
             {banner && <Notice banner={banner} />}
-            <button className="call-button" onClick={giveMissedCall}>
-              <PhoneIcon /> मिस्ड कॉल दें
-            </button>
-            <p className="hint">कॉल अपने-आप कट जाएगी, आपका पैसा नहीं लगेगा। हम तुरंत वापस फ़ोन करेंगे।</p>
-            <p className="hint-en">The call cuts itself so it costs nothing; the helpline calls you straight back.</p>
-            <p className="disclaimer">मदद सेवा, सरकारी लाइन नहीं · Help service, not a government line</p>
+            <div className="home-cta">
+              <button className="call-button" onClick={giveMissedCall}>
+                <PhoneIcon /> मिस्ड कॉल दें
+              </button>
+              <p className="home-free">₹0 · कॉल अपने-आप कटेगी, हम वापस फ़ोन करेंगे</p>
+            </div>
           </div>
         )}
 
         {(mode === "dialing" || mode === "missed") && (
-          <div className="screen dialing">
-            <div className="avatar"><PhoneIcon /></div>
-            <h2>मज़दूरी कहाँ? हेल्पलाइन</h2>
-            {mode === "dialing" ? (
-              <p className="pulse-text">कॉल लग रही है… <span className="en">Calling…</span></p>
-            ) : (
-              <p className="missed">मिस्ड कॉल चली गई। पैसा नहीं कटा। <span className="en">Missed call sent. No charge.</span></p>
-            )}
+          <div className="screen night center">
+            <Orb state="think" size="small" />
+            <h2>मज़दूरी कहाँ?</h2>
+            <p className="night-sub">{mode === "dialing" ? "कॉल लग रही है…" : "मिस्ड कॉल चली गई · ₹0"}</p>
           </div>
         )}
 
         {(mode === "incoming" || mode === "callback_ringing") && (
-          <div className="screen incoming">
-            <p className="incoming-label">आने वाली कॉल · Incoming call</p>
-            <div className="avatar ringing"><PhoneIcon /></div>
-            <h2>मज़दूरी कहाँ? हेल्पलाइन</h2>
-            <p className="incoming-sub">
-              {mode === "incoming" ? "आपकी मिस्ड कॉल पर वापस फ़ोन" : `शिकायत ${callback?.complaint_no ?? ""} पर ख़बर`}
-              <span className="en">{mode === "incoming" ? "Calling you back" : "News on your complaint"}</span>
-            </p>
+          <div className="screen night incoming">
+            <div className="incoming-top">
+              <p className="night-sub">{mode === "incoming" ? "वापस फ़ोन आ रहा है" : `शिकायत ${callback?.complaint_no ?? ""} पर ख़बर`}</p>
+              <h2>मज़दूरी कहाँ?</h2>
+            </div>
+            <Orb state="speak" />
             <div className="incoming-actions">
               <button className="round decline" onClick={mode === "incoming" ? decline : declineCallback} aria-label="Decline">
                 <HangUpIcon />
+                <span>काटें</span>
               </button>
               <button className="round accept" onClick={mode === "incoming" ? answer : answerCallback} aria-label="Answer">
                 <PhoneIcon />
+                <span>उठाएँ</span>
               </button>
             </div>
-            <p className="incoming-hint">उठाने के लिए हरा बटन दबाएँ · Press green to answer</p>
           </div>
         )}
 
         {(mode === "call" || mode === "callback") && (
-          <div className="screen call">
-            <header className="call-bar">
-              <div>
+          <div className="screen night call">
+            <header className="call-top">
+              <span className="call-who">
+                <Mark className="call-mark" />
                 <strong>मज़दूरी कहाँ?</strong>
-                <span className="call-time">{formatClock(seconds)}</span>
-              </div>
+                <span className="call-time">{clock(seconds)}</span>
+              </span>
+              <button className="ghost" onClick={() => setSheet(true)} aria-label="Conversation">
+                <ListIcon />
+                <span>बातचीत</span>
+              </button>
               <button className="hangup" onClick={endCall} aria-label="End call">
                 <HangUpIcon />
               </button>
             </header>
+
             {banner && <Notice banner={banner} onRetry={failed ? () => void deliver(failed) : undefined} />}
-            <div className="transcript" ref={scroller} aria-live="polite">
-              {bubbles.map((b, i) => (
-                <div key={i} className={`bubble ${b.who}${b.pending ? " pending" : ""}`}>
-                  {b.who === "helpline" ? <HelplineText bubble={b} /> : <p className="hi">{b.hi}</p>}
-                  <p className="en">{b.en}</p>
-                  {b.who === "helpline" && i === bubbles.length - 1 && reply && (
-                    <button className="replay" onClick={() => void speak(reply)} aria-label="Play again">
-                      <SpeakerIcon /> सुनें
-                    </button>
-                  )}
+
+            <div className={card ? "stage stage-card" : "stage"}>
+              {(listening || lastWorker) && (
+                <p className={listening ? "you live" : "you"}>
+                  <span className="you-label">आप</span>
+                  {listening ? interim || "सुन रही हूँ…" : lastWorker?.hi}
+                </p>
+              )}
+              <Orb state={orb} size={card ? "small" : "large"} />
+              {caption && (
+                <div className="caption" key={`${reply?.hi}-${segment}`}>
+                  <p className="caption-hi">{caption.hi}</p>
+                  <p className="caption-en">{caption.en}</p>
                 </div>
-              ))}
-              {listening && <div className="bubble worker live"><p className="hi">{interim || "सुन रही हूँ…"}</p><p className="en">Listening…</p></div>}
-              {busy && <div className="bubble helpline typing"><span /><span /><span /></div>}
-            </div>
-            <div className="delay" aria-label="Reply delay">
-              {lastDelay !== null ? (
-                <>
-                  जवाब में देरी {lastDelay.toFixed(2)} से. <span className="en">reply delay {lastDelay.toFixed(2)} s · median {median(delays).toFixed(2)} s · {delays.length} turns</span>
-                </>
-              ) : (
-                <span className="en">Reply delay is measured from the end of your speech to the start of the reply.</span>
               )}
             </div>
-            {mode === "call" && (
-              <div className="controls">
-                {yesNo && (
-                  <div className="quick">
-                    <button onClick={() => send("हाँ", "typed")}>हाँ <span>Yes</span></button>
-                    <button onClick={() => send("नहीं", "typed")}>नहीं <span>No</span></button>
-                  </div>
-                )}
-                {panel === "text" && (
-                  <form className="type-row" onSubmit={(e) => { e.preventDefault(); submitTyped(); }}>
-                    <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="यहाँ लिखिए · Type here" aria-label="Type your answer" autoFocus />
-                    <button type="submit" aria-label="Send"><SendIcon /></button>
-                  </form>
-                )}
-                {panel === "keypad" && (
-                  <div className="keypad">
-                    <div className="keypad-display">{digits || "अंक दबाइए · press digits"}</div>
-                    <div className="keypad-grid">
-                      {["1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "✓"].map((k) => (
-                        <button
-                          key={k}
-                          className={k === "✓" ? "ok" : undefined}
-                          onClick={() => (k === "⌫" ? setDigits((d) => d.slice(0, -1)) : k === "✓" ? submitDigits() : setDigits((d) => (d + k).slice(0, 12)))}
-                          aria-label={k === "⌫" ? "Delete" : k === "✓" ? "Send" : k}
-                        >
-                          {k}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                <div className="talk-row">
-                  <button className={`tool${panel === "text" ? " on" : ""}`} onClick={() => setPanel(panel === "text" ? "none" : "text")}>
-                    <KeyboardIcon /><span>लिखें</span>
+
+            {card && (
+              <div className="card-slot" key={card.kind}>
+                <CardView card={card} />
+              </div>
+            )}
+
+            <div className="dock">
+              {mode === "callback" && askWho && (
+                <div className="quick">
+                  <button onClick={() => void whoAnswered("worker")}>
+                    <TickIcon /> हाँ, मैं हूँ
                   </button>
-                  <button className={`tool${panel === "keypad" ? " on" : ""}`} onClick={() => setPanel(panel === "keypad" ? "none" : "keypad")}>
-                    <KeypadIcon /><span>नंबर</span>
+                  <button onClick={() => void whoAnswered("other")}>
+                    <CrossIcon /> नहीं
+                  </button>
+                </div>
+              )}
+              {yesNo && (
+                <div className="quick">
+                  <button onClick={() => send("हाँ", "typed")}>
+                    <TickIcon /> हाँ
+                  </button>
+                  <button onClick={() => send("नहीं", "typed")}>
+                    <CrossIcon /> नहीं
+                  </button>
+                </div>
+              )}
+              {inCall && panel === "text" && (
+                <form
+                  className="type-row"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    submitTyped();
+                  }}
+                >
+                  <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="यहाँ लिखिए · Type here" aria-label="Type your answer" autoFocus />
+                  <button type="submit" aria-label="Send">
+                    <SendIcon />
+                  </button>
+                </form>
+              )}
+              {inCall && panel === "keypad" && (
+                <div className="keypad">
+                  <div className={digits ? "keypad-display" : "keypad-display empty"}>{digits || "अंक दबाइए"}</div>
+                  <div className="keypad-grid">
+                    {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((k) => (
+                      <button key={k} onClick={() => setDigits((d) => (d + k).slice(0, 12))} aria-label={k}>
+                        {k}
+                      </button>
+                    ))}
+                    <button className="key-erase" onClick={() => setDigits((d) => d.slice(0, -1))} aria-label="Delete">
+                      <EraseIcon />
+                    </button>
+                    <button onClick={() => setDigits((d) => (d + "0").slice(0, 12))} aria-label="0">
+                      0
+                    </button>
+                    <button className="key-send" onClick={submitDigits} aria-label="Send">
+                      <SendIcon />
+                    </button>
+                  </div>
+                </div>
+              )}
+              {inCall && (
+                <div className="dock-row">
+                  <button className={panel === "text" ? "tool on" : "tool"} onClick={() => setPanel(panel === "text" ? "none" : "text")}>
+                    <KeyboardIcon />
+                    <span>लिखें</span>
+                  </button>
+                  <button className={panel === "keypad" ? "tool on" : "tool"} onClick={() => setPanel(panel === "keypad" ? "none" : "keypad")}>
+                    <KeypadIcon />
+                    <span>नंबर</span>
                   </button>
                   <button
-                    className={`talk${listening ? " listening" : ""}${speaking ? " speaking" : ""}`}
+                    className={`talk${listening ? " listening" : ""}`}
                     onPointerDown={onTalkDown}
                     onPointerUp={onTalkUp}
                     disabled={!canSpeak || busy}
                     aria-label="बोलिए, press to speak"
                   >
-                    <MicIcon />
+                    <SpeakIcon />
                     <span>{listening ? "सुन रही हूँ" : "बोलिए"}</span>
                   </button>
                   <button className="tool" onClick={() => reply && void speak(reply)}>
-                    <RepeatIcon /><span>फिर सुनें</span>
+                    <RepeatIcon />
+                    <span>फिर सुनें</span>
                   </button>
-                  <button className="tool human" onClick={() => send("इंसान से बात", "typed")}>
-                    <PersonIcon /><span>इंसान</span>
+                  <button className="tool" onClick={() => send("इंसान से बात", "typed")}>
+                    <PersonIcon />
+                    <span>इंसान</span>
                   </button>
                 </div>
-                {!canSpeak && !micDenied && (
-                  <p className="unsupported">इस ब्राउज़र में बोलकर बात नहीं हो सकती। Chrome या Edge खोलिए, या लिखिए। <span className="en">Speech recognition is not available here: open Chrome or Edge, or type.</span></p>
-                )}
-              </div>
-            )}
+              )}
+              {inCall && !canSpeak && !micDenied && (
+                <Notice banner={{ kind: "unsupported", text: "बोलने के लिए Chrome या Edge खोलिए, या लिखिए", en: "Open Chrome or Edge to speak, or type" }} />
+              )}
+            </div>
+
+            {sheet && <TranscriptSheet bubbles={bubbles} onClose={() => setSheet(false)} />}
           </div>
         )}
 
         {mode === "ended" && (
           <div className="screen ended">
-            <h2>कॉल ख़त्म · Call ended</h2>
+            <div className="ended-head">
+              <h2>कॉल ख़त्म</h2>
+              <p className="ended-time">{lastLength ? clock(lastLength) : ""}</p>
+            </div>
             {banner && <Notice banner={banner} />}
-            {call?.complaint_no && (
-              <div className="summary">
-                <p className="summary-label">शिकायत नंबर · Tracking number</p>
-                <p className="summary-no">{call.complaint_no}</p>
-                <p className="en">Kept on this phone. Say it on a new call to hear the status.</p>
-              </div>
+            {receipt && call?.complaint_no === receipt.no && (
+              <>
+                <ReceiptView card={receipt} />
+                <p className="ended-note">नई कॉल पर यह नंबर बोलकर स्थिति जानिए</p>
+              </>
             )}
             {call?.handed_over && (
-              <p className="summary-note">आपकी बात हमारे साथी तक पहुँचा दी गई है। वे इसी नंबर पर फ़ोन करेंगे। <span className="en">Handed over to a person, who will call back.</span></p>
-            )}
-            {ownerWorker && (
-              <p className="summary-note en">This phone belongs to {ownerWorker.name} (ending {ownerWorker.phone_last4}). It rings when an official re-sends the payment.</p>
+              <p className="ended-card">
+                <PersonIcon />
+                हमारे साथी इसी नंबर पर फ़ोन करेंगे
+              </p>
             )}
             <button className="call-button" onClick={giveMissedCall}>
-              <PhoneIcon /> फिर से मिस्ड कॉल दें
+              <PhoneIcon /> फिर मिस्ड कॉल दें
             </button>
           </div>
         )}
       </section>
 
       <aside className="guide">
-        <h2>Try it in 2 minutes</h2>
-        <ol>
-          <li>Press <b>मिस्ड कॉल दें</b>, then answer the callback.</li>
-          <li>Say <b>हाँ</b>, then your problem: <i>"अक्टूबर में बारह दिन तालाब खुदाई की, पैसा नहीं आया"</i>.</li>
-          <li>Say a demo worker's name and village: <i>"कमला देवी, खैरपुर"</i>, then the last 4 phone digits <b>4826</b>.</li>
-          <li>Hear why the wage is stuck. Say <b>"हाँ, लिख दो"</b>, check the read-back, correct a field (<i>"नहीं, दस दिन"</i>), then <b>हाँ</b>.</li>
-          <li>Say <b>हाँ</b> to the callback. Then open the <a href="/admin" target="_blank" rel="noreferrer">officials' dashboard</a> and press <b>Payment re-sent</b>: this phone rings.</li>
-        </ol>
-        <p className="guide-note">No microphone? Every step works by typing or with the keypad. Say <b>"इंसान से बात"</b> at any step for a person.</p>
-        <div className="voice-setup">
-          <h3>Voice setup</h3>
-          <dl>
-            <dt>Speech to text</dt>
-            <dd>{sarvam ? "Sarvam Saaras v4" : "Browser (Chrome or Edge, hi-IN)"} {!sarvam && <span className="chip chip-off">Sarvam key not set</span>}</dd>
-            <dt>Voice</dt>
-            <dd>Pre-recorded Hindi clips; {sarvam ? "Sarvam Bulbul v4 Flash" : "browser Hindi voice"} for anything else</dd>
-            <dt>Understanding</dt>
-            <dd>Built-in Hindi rules and number parser, no AI model</dd>
-          </dl>
+        <div className="guide-head">
+          <h2>Try the call</h2>
+          <p>Speak the phrases, or tap them once the call starts.</p>
         </div>
-        <h3>Demo workers <span className="muted">(made-up records)</span></h3>
-        <div className="workers">
-          {demo?.workers.map((w) => (
-            <div key={w.id} className="worker-row">
-              <div>
-                <b lang="hi">{w.name_hi}</b> <span className="muted">{w.name}</span>
-                <div className="muted small">
-                  <span lang="hi">{w.village_hi}</span> · {w.block}, {w.district} · {w.relation === "husband" ? "husband" : "father"} {w.relative}
-                </div>
-              </div>
-              <div className="worker-meta">
-                <span className="digits">{w.phone_last4}</span>
-                <span className="muted small">{w.status}</span>
-              </div>
+        <ol className="rail">
+          <li>
+            <span className="rail-no">1</span>
+            <div className="rail-body">
+              <span className="rail-act">
+                Press <b lang="hi">मिस्ड कॉल दें</b>, then <b lang="hi">उठाएँ</b>
+              </span>
             </div>
-          ))}
+          </li>
+          <li>
+            <span className="rail-no">2</span>
+            <div className="rail-body">
+              <Phrase text="हाँ" onSay={sayPhrase} live={inCall} />
+              <Phrase text="अक्टूबर में दस दिन तालाब खुदाई की, पैसा नहीं आया" onSay={sayPhrase} live={inCall} />
+            </div>
+          </li>
+          <li>
+            <span className="rail-no">3</span>
+            <div className="rail-body">
+              <Phrase text="कमला देवी, खैरपुर" onSay={sayPhrase} live={inCall} />
+              <Phrase text="चार आठ दो छह" onSay={sayPhrase} live={inCall} />
+            </div>
+          </li>
+          <li>
+            <span className="rail-no">4</span>
+            <div className="rail-body">
+              <Phrase text="हाँ, लिख दो" onSay={sayPhrase} live={inCall} />
+              <Phrase text="नहीं, बारह दिन" onSay={sayPhrase} live={inCall} />
+              <Phrase text="हाँ" onSay={sayPhrase} live={inCall} />
+            </div>
+          </li>
+          <li>
+            <span className="rail-no">5</span>
+            <div className="rail-body">
+              <Phrase text="हाँ" onSay={sayPhrase} live={inCall} />
+              <Phrase text="बस" onSay={sayPhrase} live={inCall} />
+              <span className="rail-act">
+                then press <b>Payment re-sent</b> on the{" "}
+                <a href="/admin" target="_blank" rel="noreferrer">
+                  dashboard
+                </a>
+              </span>
+            </div>
+          </li>
+        </ol>
+
+        <div className="guide-status">
+          <span className={sarvam ? "dot dot-go" : "dot dot-warn"} />
+          {sarvam ? "Sarvam voice on" : "Sarvam key not set · browser voice"}
+          {lastDelay !== null && <span className="guide-delay">reply {lastDelay.toFixed(2)} s · median {median(delays).toFixed(2)} s</span>}
         </div>
+
+        <details className="workers">
+          <summary>
+            Demo workers <span>{demo?.workers.length ?? 12} made-up records · {demo ? formatDay(demo.today) : ""}</span>
+          </summary>
+          <ul>
+            {demo?.workers.map((w) => (
+              <li key={w.id}>
+                <b lang="hi">{w.name_hi}</b>
+                <span className="worker-place" lang="hi">
+                  {w.village_hi}
+                </span>
+                <span className="digits">{w.phone_last4}</span>
+                <span className="status-chip">{w.status}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
       </aside>
     </div>
   );
 }
 
-function Notice({ banner, onRetry }: { banner: Banner; onRetry?: () => void }) {
+function Phrase({ text, onSay, live }: { text: string; onSay: (t: string) => void; live: boolean }) {
   return (
-    <div className={`notice notice-${banner.kind}`} role="status">
-      <p>{banner.text}</p>
-      <p className="en">{banner.en}</p>
-      {onRetry && <button onClick={onRetry}>फिर से भेजें · Send again</button>}
-    </div>
+    <button className={live ? "phrase live" : "phrase"} onClick={() => onSay(text)} disabled={!live} lang="hi">
+      {text}
+    </button>
   );
 }

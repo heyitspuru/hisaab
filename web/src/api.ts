@@ -7,7 +7,51 @@ export interface Line {
   en: string;
 }
 
-export type Card = Record<string, string>;
+export interface Stop {
+  hi: string;
+  en: string;
+  date: string;
+  state: "done" | "stuck" | "waiting" | "todo";
+}
+
+export interface WageCard {
+  kind: "wage";
+  amount: string;
+  days: string;
+  work_hi: string;
+  work_en: string;
+  stuck_hi: string;
+  stuck_en: string;
+  tone: "done" | "stuck" | "waiting";
+  code: string;
+  track: Stop[];
+}
+
+export interface ReceiptCard {
+  kind: "receipt";
+  no: string;
+  date: string;
+  officer: string;
+  officer_en: string;
+  enquiry: string;
+  resolution: string;
+}
+
+export interface DraftCard {
+  kind: "draft";
+  fields: { hi: string; en: string; value: string; value_en: string; changed: boolean }[];
+}
+
+export interface StatusCard {
+  kind: "status";
+  no: string;
+  name: string;
+  filed: string;
+  escalated: string;
+  steps: { hi: string; en: string; state: "done" | "todo" }[];
+}
+
+export type Card = WageCard | ReceiptCard | DraftCard | StatusCard;
 
 export interface Reply {
   hi: string;
@@ -71,6 +115,7 @@ export interface Clock {
   label: string;
   tone: "critical" | "attention" | "normal" | "done";
   sort: number;
+  since: string | null;
 }
 
 export interface ComplaintRow {
@@ -99,13 +144,16 @@ export interface Field {
 export interface ComplaintDetail extends ComplaintRow {
   officer: string;
   said: { hi: string; understood: string | null; at: string }[];
-  filed: Field[];
-  corrections: { field: string; old: string; new: string; said: string }[];
-  compensation: { act: number | null; mis: number | null; act_formula?: string; mis_formula?: string; note?: string };
+  filed: FiledField[];
+  corrections: Correction[];
+  compensation: Compensation;
   record: Field[];
   transcript: Turn[];
   timeline: { at: string; kind: string; note: string }[];
   resent_on: string | null;
+  today: string;
+  track: TrackStop[];
+  callback: CallbackState | null;
 }
 
 export interface Handover {
@@ -123,6 +171,29 @@ export interface AdminList {
   complaints: ComplaintRow[];
   handovers: Handover[];
 }
+
+export interface Correction {
+  field: string;
+  old: string;
+  new: string;
+  said: string;
+}
+
+export interface FiledField extends Field {
+  correction?: Correction | null;
+}
+
+export type Compensation =
+  | { act: null; mis: null; note: string }
+  | { act: number; mis: number; act_formula: string; mis_formula: string; delay_days_act: number; delay_days_mis: number };
+
+export interface TrackStop {
+  label: string;
+  date: string;
+  state: "done" | "stuck" | "waiting" | "todo";
+}
+
+export type CallbackState = "ringing" | "answered" | "missed";
 
 export class NetworkError extends Error {}
 
@@ -156,7 +227,9 @@ export const api = {
   turn: (id: string, seq: number, text: string | null, source: Source) =>
     request<CallView>(`/api/calls/${id}/turns`, json({ seq, text, source })),
   ringing: (workerId: string) => request<{ callback: Callback | null }>(`/api/phone/${workerId}/ringing`),
-  answer: (id: number) => request<{ reply: Reply; complaint_no: string }>(`/api/callbacks/${id}/answer`, { method: "POST" }),
+  answer: (id: number) => request<{ ask: Reply; complaint_no: string }>(`/api/callbacks/${id}/answer`, { method: "POST" }),
+  heard: (id: number, by: "worker" | "other") =>
+    request<{ reply: Reply; complaint_no: string }>(`/api/callbacks/${id}/heard`, json({ by })),
   missed: (id: number) => request<{ ok: boolean }>(`/api/callbacks/${id}/missed`, { method: "POST" }),
   complaints: () => request<AdminList>("/api/admin/complaints"),
   complaint: (no: string) => request<ComplaintDetail>(`/api/admin/complaints/${no}`),

@@ -111,7 +111,7 @@ def wage_card(p: Payment, resent: bool = False) -> dict:
         "stuck_hi": hi,
         "stuck_en": en,
         "tone": "done" if state == "done" else "stuck" if state == "stuck" else "waiting",
-        "code": p.code.official.split(":")[0] if p.code.stage == Stage.RETURNED else "",
+        "code": p.code.official.split(":")[0] if p.code.stage == Stage.RETURNED and not resent else "",
         "track": stops,
     }
 

@@ -13,13 +13,6 @@ const base = (props: SVGProps<SVGSVGElement>) => ({
   ...props,
 });
 
-export const MicIcon = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...base(p)}>
-    <rect x="9" y="3" width="6" height="11" rx="3" />
-    <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-  </svg>
-);
-
 export const PhoneIcon = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}>
     <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" />
@@ -58,12 +51,6 @@ export const RepeatIcon = (p: SVGProps<SVGSVGElement>) => (
   </svg>
 );
 
-export const SpeakerIcon = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...base(p)}>
-    <path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" />
-  </svg>
-);
-
 export const SendIcon = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}>
     <path d="M4 12l16-8-6 16-2.5-6.5z" />
@@ -73,5 +60,55 @@ export const SendIcon = (p: SVGProps<SVGSVGElement>) => (
 export const BackIcon = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}>
     <path d="M15 5l-7 7 7 7" />
+  </svg>
+);
+
+export const SpeakIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <path d="M9.5 21v-3.5H7a2 2 0 0 1-2-2V12l-1.5-1 1.6-3.2A6.5 6.5 0 0 1 17 9c0 2.4-1 4-2.5 5.2V21" />
+    <path d="M19 7.5a5 5 0 0 1 0 6M21.5 5a8.5 8.5 0 0 1 0 11" />
+  </svg>
+);
+
+export const TickIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <path d="M5 12.5l4.5 4.5L19 7.5" />
+  </svg>
+);
+
+export const CrossIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <path d="M6 6l12 12M18 6L6 18" />
+  </svg>
+);
+
+export const EraseIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <path d="M9 5h11v14H9l-6-7z" />
+    <path d="M12.5 9.5l5 5M17.5 9.5l-5 5" />
+  </svg>
+);
+
+export const ClipIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <path d="M8 12.5l6.5-6.5a3 3 0 0 1 4.3 4.3l-8.2 8.2a5 5 0 0 1-7-7L11 4" />
+  </svg>
+);
+
+export const MicOffIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <path d="M9 9V6a3 3 0 0 1 5.9-.8M15 11v1a3 3 0 0 1-4.6 2.5M5 11a7 7 0 0 0 11.3 5.5M19 11a7 7 0 0 1-.6 2.8M12 18v3M3 3l18 18" />
+  </svg>
+);
+
+export const SignalIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <path d="M4 20v-3M9 20v-7M14 20V9M19 20V4" />
+  </svg>
+);
+
+export const ListIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <path d="M8 6h12M8 12h12M8 18h8M4 6h.01M4 12h.01M4 18h.01" />
   </svg>
 );

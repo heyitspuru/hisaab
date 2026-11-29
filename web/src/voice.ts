@@ -212,7 +212,7 @@ export class Player {
     return this.sarvam ? "sarvam" : "browser";
   }
 
-  async play(segments: string[], onStart?: () => void): Promise<void> {
+  async play(segments: string[], onStart?: () => void, onSegment?: (index: number) => void): Promise<void> {
     this.stop();
     const token = ++this.token;
     let first = true;
@@ -222,8 +222,9 @@ export class Player {
         onStart?.();
       }
     };
-    for (const segment of segments) {
+    for (const [index, segment] of segments.entries()) {
       if (token !== this.token) return;
+      onSegment?.(index);
       const clip = this.clips[segment];
       let url = clip ? `/audio/${clip}` : null;
       if (!url && this.sarvam) url = await this.tts(segment);
@@ -275,7 +276,7 @@ export class Player {
       const u = new SpeechSynthesisUtterance(text);
       u.lang = "hi-IN";
       if (hindiVoice) u.voice = hindiVoice;
-      u.rate = 0.95;
+      u.rate = 0.9;
       u.onstart = onStart;
       u.onend = () => resolve();
       u.onerror = () => resolve();
@@ -324,5 +325,23 @@ export class Ringer {
     window.clearInterval(this.timer);
     void this.ctx?.close();
     this.ctx = null;
+  }
+}
+
+export function cue() {
+  navigator.vibrate?.(60);
+  try {
+    const ctx = new AudioContext();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.frequency.value = 880;
+    gain.gain.setValueAtTime(0.12, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.15);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.16);
+    osc.onended = () => void ctx.close();
+  } catch {
+    return;
   }
 }

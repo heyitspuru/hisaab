@@ -26,6 +26,19 @@
   --ring-glow: rgb(255 255 255 / 0.35);
   --ring-clear: rgb(255 255 255 / 0);
   --listen-glow: rgb(98 57 186 / 0.25);
+  --orb-1: #d9ccff;
+  --orb-2: #8a63f0;
+  --orb-3: #3b1d8f;
+  --orb-glow: rgb(138 99 240 / 0.45);
+  --orb-shine: rgb(255 255 255 / 0.35);
+  --night: #0f0e15;
+  --night-2: #1b1a24;
+  --night-line: rgb(255 255 255 / 0.12);
+  --phone-shadow: 0 2.5rem 5rem -2rem rgb(24 23 30 / 0.45);
+  --sheet-shadow: 0 -1rem 2.5rem rgb(0 0 0 / 0.35);
+  --warn-glass: rgb(252 239 212 / 0.14);
+  --stop-glass: rgb(255 235 232 / 0.14);
+  --go-glass: rgb(227 246 230 / 0.12);
   --lift: 0 0.75rem 1.5rem -0.75rem rgb(24 23 30 / 0.28), 0 0.125rem 0.25rem rgb(24 23 30 / 0.08);
 
   --font-hi: "Noto Sans Devanagari", system-ui, sans-serif;
@@ -89,6 +102,49 @@
   --a-done-bg: var(--go-wash);
   --a-normal-bg: var(--paper-2);
   --a-highlight: var(--accent-wash);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-hi);
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+a {
+  color: inherit;
+}
+
+.muted {
+  color: var(--ink-2);
+}
+
+.small {
+  font-size: var(--text-s);
+}
+
+:focus-visible {
+  outline: var(--focus);
+  outline-offset: 0.125rem;
 }
 
 @media (prefers-reduced-motion: reduce) {
