@@ -157,10 +157,10 @@ Measured on 29 Nov 2026 on an Apple Silicon Mac.
 | Hindi parser | 21 digit forms, 11 amounts, 6 day forms, 11 month spellings, 23 intents, and every number from 0 to 1,99,999 in steps of 7 read back from Hindi words | Passed |
 | Status templates | All 19 statuses: amount, days, date, reason, fix, compensation wording, no digits left in spoken text, and the wage track stop where the money stopped | Passed |
 | Full calls through the API | Hero call with correction and callback, a callback answered by someone else, status check, handover, silence, misunderstanding, disambiguation, retry | Passed |
-| Clean clone with no `.env` | `git clone`, then `docker compose up --build` with no build cache | Worked: built in 15 s with base images already pulled, healthy 5 s after start, image 173 MB. Port 3000 was in use on the test machine, so the run published host port 3001. |
-| Browser run of the Docker build | Ardia browser CLI at 390×844 and 1440×900, with a scripted speech recognizer standing in for the microphone | Passed: hero call with a spoken correction, dashboard, **Payment re-sent** ringing the phone, the callback, status by tracking number, microphone denied, silence, not understood twice, keypad, network failure with resend, reload with resume, and handover |
-| Sarvam key path | One `/api/tts` and one `/api/stt` request through the running container | Both HTTP 200: 7.8 s of audio in 2.1 s, and the transcript in 0.7 s |
-| Reply delay readout | End of speech to start of reply audio, scripted input, browser voice, local container | 0.13 to 0.15 s. Real recognition time is not included. |
+| Clean clone with no `.env` | `git clone`, then `docker compose up --build` with no build cache | Worked: built in 17 s with base images already pulled, healthy 5 s after start, image 173 MB. Port 3000 was in use on the test machine, so the run published host port 3001. |
+| Browser run of the Docker build | Ardia browser CLI at 390×844 and 1440×900, with a scripted speech recognizer standing in for the microphone | Passed: hero call with a spoken correction, dashboard, **Payment re-sent** ringing the phone, the who-is-speaking check and callback, status by tracking number, microphone denied, silence, not understood twice, keypad, network failure with resend, reload with resume, and handover |
+| Sarvam key path | One `/api/tts` and one `/api/stt` request through the running container | Both HTTP 200: 7.3 s of audio in 1.9 s, and the transcript in 0.6 s |
+| Reply delay readout | End of speech to start of reply audio, scripted input, recorded clips, local container | 0.13 to 0.16 s. Real recognition time is not included. |
 | Real users | Job-card holders finishing the call unaided | Not measured yet |
 
 Run the tests:
