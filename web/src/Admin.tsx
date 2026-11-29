@@ -643,7 +643,7 @@ function ActionBar({ d, acting, onAct }: { d: ComplaintDetail; acting: Action | 
               {CALLBACK_WORDS[d.callback]}
             </span>
           ) : d.state === "resolved" ? null : d.callback_consent ? (
-            `Payment re-sent rings the worker's phone (ending ${d.worker.phone_last4}) with a ${d.lang === "en" ? "English" : "Hindi"} callback.`
+            `Payment re-sent rings the worker's phone (ending ${d.worker.phone_last4}) with ${d.lang === "en" ? "an English" : "a Hindi"} callback.`
           ) : (
             "The worker did not say yes to a callback, so the phone will not ring."
           )}

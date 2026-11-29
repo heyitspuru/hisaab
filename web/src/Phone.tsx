@@ -392,6 +392,7 @@ export function Phone() {
     setPanel("none");
     setSheet(false);
     setAskWho(false);
+    setBanner(null);
     setLastLength(Math.round((performance.now() - startedAt.current) / 1000));
     writeStore("session", CALL_KEY, null);
     setMode("ended");
@@ -788,13 +789,13 @@ export function Phone() {
                 <ListIcon />
                 <span>{t.conversation}</span>
               </button>
-              {inCall ? (
+              {inCall && canSpeak ? (
                 <div className="talk-wrap">
                   <button
                     className={`talk${listening ? " listening" : ""}`}
                     onPointerDown={onTalkDown}
                     onPointerUp={onTalkUp}
-                    disabled={!canSpeak || busy}
+                    disabled={busy}
                     aria-label="Press to speak"
                   >
                     <SpeakIcon />
