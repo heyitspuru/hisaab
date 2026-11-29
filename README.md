@@ -1,6 +1,6 @@
 # Mazdoori Kahan? (मज़दूरी कहाँ?, "Where are my wages?")
 
-A Hindi voice helpline for rural job-guarantee workers under VB-G RAM G, the law that replaced MGNREGA. The worker calls, says her problem in her own words, and hears why her wage is stuck and the one step that fixes it. The helpline then files a dated complaint by voice and calls her back when an official re-sends the money.
+A voice helpline in Hindi and English for rural job-guarantee workers under VB-G RAM G, the law that replaced MGNREGA. The worker gives a missed call, picks Hindi or English, says her problem in her own words, and hears why her wage is stuck and the one step that fixes it. The helpline then files a dated complaint by voice and calls her back when an official re-sends the money.
 
 Built for the Scaler × Wispr Flow "India Runs on Voice" hackathon, Round 2. Theme: public infrastructure and civic services.
 
@@ -15,7 +15,7 @@ Built for the Scaler × Wispr Flow "India Runs on Voice" hackathon, Round 2. The
 	docker compose up --build
 	```
 
-3. Open http://localhost:3000 in Chrome or Edge and allow the microphone.
+3. Open http://localhost:3000 in Chrome or Edge and allow the microphone. The page opens in English. To switch it to Hindi, press **हिंदी** at the top. The worker phone is under **Try the call**.
 
 No keys are needed. Without a key, speech recognition runs in the browser and the app shows **Sarvam key not set**.
 
@@ -27,19 +27,22 @@ No keys are needed. Without a key, speech recognition runs in the browser and th
 
 ## Try the hero flow
 
-Each line works by voice, by typing (**लिखें**), or with the keypad (**नंबर**).
+Each line works by voice, by typing (**Type**), or with the keypad (**Keypad**). The steps use Hindi. The English call follows the list.
 
-1. Press **मिस्ड कॉल दें**. The call cuts itself, so it costs the worker nothing, and the helpline calls back. Press **उठाएँ** to answer.
-2. The helpline says it is a computer assistant, not a government line, and that the call is written down. Say **"हाँ"**.
-3. Say the problem: **"अक्टूबर में दस दिन तालाब खुदाई की, पैसा नहीं आया"**.
-4. Say a demo worker's name and village: **"कमला देवी, खैरपुर"**. Then say the last four digits of her phone: **"चार आठ दो छह"**.
-5. Hear the diagnosis while a card shows where the wage stopped: work done 21 Oct, payment order 28 Oct, sent to bank 30 Oct, returned by the bank (code APB 95), not in the account. The helpline gives the one fix and says "क़ानून के हिसाब से ₹43.20 मुआवज़ा बनता है; मैंने इसे आपकी शिकायत में जोड़ दिया है". Say **"हाँ, लिख दो"**.
-6. Check the complaint card. To correct a field, say it: **"नहीं, बारह दिन"**. Then say **"हाँ"**.
-7. Hear the acknowledgement while a stamped receipt shows the tracking number, the date, the receiving officer's post, and the 7-working-day and 15-day deadlines. Say **"हाँ"** to a callback, then **"बस"** to hang up.
-8. Open http://localhost:3000/admin in another tab, open the complaint, and press **Payment re-sent**. The worker's phone tab rings. Answer it. The helpline first asks who is speaking, and only after **हाँ, मैं हूँ** says that the money was sent.
-9. On a new call, say **"हाँ"**, then **"मेरी शिकायत का क्या हुआ"**, the tracking number (for example **"एम के एक शून्य शून्य चार"**), and the phone digits to hear the status.
+1. Press **Give a missed call**. The call cuts itself, so it costs the worker nothing, and the helpline calls back. Press **Answer**.
+2. The helpline asks for a language, first in Hindi, then in English. Say **"हिंदी"** or press 1. For English, say **"English"** or press 2.
+3. The helpline says it is a computer assistant, not a government line, and that the call is written down. Say **"हाँ"**.
+4. Say the problem: **"अक्टूबर में दस दिन तालाब खुदाई की, पैसा नहीं आया"**.
+5. Say a demo worker's name and village: **"कमला देवी, खैरपुर"**. Then say the last four digits of her phone: **"चार आठ दो छह"**.
+6. Hear the diagnosis while a card shows where the wage stopped: work done 21 Oct, payment order 28 Oct, sent to bank 30 Oct, returned by the bank (code APB 95), not in the account. The helpline gives the one fix and says "क़ानून के हिसाब से ₹43.20 मुआवज़ा बनता है; मैंने इसे आपकी शिकायत में जोड़ दिया है". Say **"हाँ, लिख दो"**.
+7. Check the complaint card. To correct a field, say it: **"नहीं, बारह दिन"**. Then say **"हाँ"**.
+8. Hear the acknowledgement while a stamped receipt shows the tracking number, the date, the receiving officer's post, and the 7-working-day and 15-day deadlines. Say **"हाँ"** to a callback, then **"बस"** to hang up.
+9. Open http://localhost:3000/admin in another tab, open the complaint, and press **Payment re-sent**. The worker's phone tab rings. Answer it. The helpline first asks who is speaking. Only after **Yes, it's me** does it say that the money was sent. The wage card then shows the payment leaving for the bank again today.
+10. On a new call, say **"हिंदी"** and **"हाँ"**, then **"मेरी शिकायत का क्या हुआ"**, the tracking number (for example **"एम के एक शून्य शून्य चार"**), and the phone digits to hear the status.
 
-The call screen shows one sentence at a time with its English below. The full conversation, in Hindi and English, opens from **बातचीत**. Say **"इंसान से बात"** at any step, or press **इंसान**, to hand over to a person. Without a microphone, tap the phrases beside the phone, type, or use the keypad.
+In English, the same call takes **"English"**, **"yes"**, **"no wages for ten days of pond digging in October"**, **"Kamla Devi, Khairpur"**, **"four eight two six"**, **"yes, file it"**, **"no, twelve days"**, **"yes"**, **"yes"**, and **"that's all"**. Amounts are spoken as words, for example ₹43.20 as "43 rupees 20 paise". The callback uses the language the complaint was filed in.
+
+The call screen shows one sentence at a time with the other language below. The full conversation opens from **Conversation**. Say **"इंसान से बात"** or **"talk to a person"** at any step, or press **Person**, to hand over to a person. Without a microphone, tap the phrases beside the phone, type, or use the keypad.
 
 ### Demo workers
 
@@ -51,7 +54,7 @@ All records are made up and every ID starts with `DEMO-`. Each worker shows a di
 | राजेश कुमार, Rajesh Kumar | Khairpur, Sikandrabad, Bulandshahr | Surajpal | 7314 | Account closed (APB/ACH 1) |
 | राजेश कुमार, Rajesh Kumar | Khairpur, Sikandrabad, Bulandshahr | Mahendra Singh | 2290 | Credited |
 | सलमा बेगम, Salma Begum | Chandpur, Sikandrabad, Bulandshahr | Rafiq | 1735 | Payment order not made (block delay) |
-| सुशीला, Sushila | Saidpur, Gulaothi, Bulandshahr | Omprakash | 6051 | Aadhaar not mapped (APB 64/96) |
+| सुशीला, Sushila | Saidpur, Gulaothi, Bulandshahr | Omprakash | 6051 | Aadhaar not linked (APB 64/96) |
 | मुन्नी देवी, Munni Devi | Mirpur, Gulaothi, Bulandshahr | Kallu | 8642 | Name mismatch (ACH 3) |
 | पूजा कुमारी, Pooja Kumari | Bahadurgarh, Gulaothi, Bulandshahr | Ramveer | 4417 | Attendance missing |
 | रमेश चंद, Ramesh Chand | Ahmadpur, Khurja, Bulandshahr | Hariram | 3907 | No such account (ACH 2) |
@@ -68,8 +71,8 @@ India has 11.13 crore active job-guarantee workers (VB-G RAM G portal, 27 Nov 20
 
 What the helpline says comes from fixed templates, never from an AI model:
 
-- A plain-Hindi reason and the one fix, chosen by the payment's bank return code, with a card that shows where the wage stopped. The registry in [`server/app/codes.py`](server/app/codes.py) covers 14 bank return codes and 5 other statuses, and records who must act for the dashboard.
-- Amounts, dates, and numbers spoken as Hindi words, for example ₹3,600 as "तीन हज़ार छह सौ रुपये".
+- A plain reason in Hindi or English and the one fix, chosen by the payment's bank return code, with a card that shows where the wage stopped. The registry in [`server/app/codes.py`](server/app/codes.py) covers 14 bank return codes and 5 other statuses, and records who must act for the dashboard.
+- Amounts, dates, and numbers spoken as words, for example ₹3,600 as "तीन हज़ार छह सौ रुपये" in Hindi and "3,600 rupees" in English.
 - Delay compensation by the Act: unpaid wages × 0.05% × each day after day 16 from muster closure, counted to the payment date or today. The helpline adds it to the complaint and never promises it.
 - The acknowledgement with all three items the rules require, read aloud.
 
@@ -79,8 +82,8 @@ The dashboard sorts complaints by legal clock and names who must act next. Each 
 
 | Part | No keys (what you get from `docker compose up`) | With `SARVAM_API_KEY` |
 | --- | --- | --- |
-| Speech to text | Chrome or Edge `hi-IN` recognition | Sarvam Saaras v4 through `/api/stt` |
-| Voice | 204 pre-recorded Hindi clips, browser Hindi voice for other lines | Sarvam Bulbul v4 Flash through `/api/tts` for lines without a clip |
+| Speech to text | Chrome or Edge recognition in `hi-IN` or `en-IN`, by the language picked | Sarvam Saaras v4 through `/api/stt` |
+| Voice | 411 pre-recorded clips in Hindi and English, browser voice for other lines | Sarvam Bulbul v4 Flash through `/api/tts` for lines without a clip, with a Hindi or English voice by the line's script |
 | Understanding | Built-in rules and Hindi number parser | Same rules. No AI model is used. |
 | Call flow, complaints, dashboard, callback | Full | Full |
 
@@ -90,7 +93,7 @@ The dashboard sorts complaints by legal clock and names who must act next. Each 
 
 | Part | Real in this build | Simulated or not built |
 | --- | --- | --- |
-| Speech recognition and Hindi voice | Browser recognition, Sarvam clips, optional live Sarvam | None |
+| Speech recognition and voice | Browser recognition, Sarvam clips, optional live Sarvam | None |
 | Understanding | Rule-based parser: Hindi and English number words, Devanagari digits, letters, months, intents, fuzzy names | No AI model |
 | Payment records | Official field names and bank return codes | 12 made-up workers, not connected to the scheme database |
 | Complaint and acknowledgement | Stored in SQLite with legal deadlines | Not sent to a state grievance system |
@@ -102,20 +105,20 @@ The dashboard sorts complaints by legal clock and names who must act next. Each 
 
 ```
  Worker phone at /  (React)                       Officials' dashboard at /admin  (React)
-  mic ─► browser hi-IN or Sarvam ─► text ─┐         actions: Enquiry started, Payment re-sent, Resolved
+  mic ─► browser or Sarvam STT ───► text ─┐         actions: Enquiry started, Payment re-sent, Resolved
   typing or keypad ───────────────────────┤                 │
   clip, Sarvam or browser voice ◄── reply ┤                 │
                                           ▼                 ▼
- FastAPI on port 3000 ── call state machine ── status-code registry ── Hindi templates ── SQLite
+ FastAPI on port 3000 ── call state machine ── status-code registry ── hi/en templates ── SQLite
                          (server/app/engine.py)  (codes.py)            (replies.py)
                          rules + number parser (nlu.py, hindi.py), compensation and clocks (law.py)
 ```
 
-The call is a typed state machine with one handler per step: consent, problem, name, disambiguation, phone check, diagnosis, read-back, correction, callback consent, status, and menu. Every turn carries a sequence number, so a retried request after a network failure returns the stored answer and never files twice.
+The call is a typed state machine with one handler per step: language, consent, problem, name, disambiguation, phone check, diagnosis, read-back, correction, callback consent, status, and menu. Every turn carries a sequence number, so a retried request after a network failure returns the stored answer and never files twice.
 
 | Route | What it does |
 | --- | --- |
-| `POST /api/calls` | Starts a call and returns the greeting |
+| `POST /api/calls` | Starts a call and returns the language menu |
 | `POST /api/calls/{id}/turns` | Sends one turn (`text`, `source`, `seq`) and returns the reply |
 | `GET /api/calls/{id}` | Restores a call after a reload |
 | `GET /api/phone/{worker}/ringing` | Lets the phone poll for a callback |
@@ -130,18 +133,18 @@ The call is a typed state machine with one handler per step: consent, problem, n
 ## States the app handles
 
 - **Microphone denied**: a banner explains it, and the call continues by typing or keypad.
-- **Not understood twice**: the helpline asks for the keypad (numbers) or typing (names), or shows **हाँ** and **नहीं** buttons.
+- **Not understood twice**: the helpline asks for the keypad (numbers) or typing (names), or shows **Yes** and **No** buttons.
 - **Silence**: the helpline asks once more. A second silence offers typing or the keypad.
-- **Network failure**: the phone retries three times, keeps her words, and offers **फिर से भेजें**. A reload resumes the call where it left off.
-- **"इंसान से बात"**: hands over to a person at any step and logs it on the dashboard.
+- **Network failure**: the phone retries three times, keeps her words, and offers **Send again**. A reload resumes the call where it left off.
+- **"इंसान से बात"** or **"talk to a person"**: hands over to a person at any step and logs it on the dashboard.
 
 ## Safety and privacy
 
 - The opening line says it is a computer assistant, not a government line, and that the call is written down.
 - It never asks for an OTP, a PIN, or a full Aadhaar number.
 - It reads no record until the last four phone digits match. Two wrong tries hand over to a person.
-- It reads the complaint back and files only after a spoken "हाँ".
-- It calls back only people who said "हाँ" to a callback, and the callback first asks who is speaking. If someone else answers, it shares no details.
+- It reads the complaint back and files only after a spoken yes.
+- It calls back only people who said yes to a callback, and the callback first asks who is speaking. If someone else answers, it shares no details.
 - The transcript stores the phone digits masked.
 - All data in this repository is made up. Keys stay in `.env`, which git ignores.
 - Chrome's speech recognition sends audio to a Google server. Sarvam speech sends audio to Sarvam.
@@ -152,11 +155,11 @@ Measured on 29 Nov 2026 on an Apple Silicon Mac.
 
 | Test | How | Result |
 | --- | --- | --- |
-| Automated tests | `pytest` in `server/` | 175 passed |
+| Automated tests | `pytest` in `server/` | 178 passed |
 | Compensation formula | 8 cases, including the day-16 boundary and paise rounding | Passed |
 | Hindi parser | 21 digit forms, 11 amounts, 6 day forms, 11 month spellings, 23 intents, and every number from 0 to 1,99,999 in steps of 7 read back from Hindi words | Passed |
 | Status templates | All 19 statuses: amount, days, date, reason, fix, compensation wording, no digits left in spoken text, and the wage track stop where the money stopped | Passed |
-| Full calls through the API | Hero call with correction and callback, a callback answered by someone else, status check, handover, silence, misunderstanding, disambiguation, retry | Passed |
+| Full calls through the API | Language choice by voice and keypad, hero call with correction and callback in Hindi and in English, a callback answered by someone else, status check, handover, silence, misunderstanding, disambiguation, retry | Passed |
 | Clean clone with no `.env` | `git clone`, then `docker compose up --build` with no build cache | Worked: built in 17 s with base images already pulled, healthy 5 s after start, image 173 MB. Port 3000 was in use on the test machine, so the run published host port 3001. |
 | Browser run of the Docker build | Ardia browser CLI at 390×844 and 1440×900, with a scripted speech recognizer standing in for the microphone | Passed: hero call with a spoken correction, dashboard, **Payment re-sent** ringing the phone, the who-is-speaking check and callback, status by tracking number, microphone denied, silence, not understood twice, keypad, network failure with resend, reload with resume, and handover |
 | Sarvam key path | One `/api/tts` and one `/api/stt` request through the running container | Both HTTP 200: 7.3 s of audio in 1.9 s, and the transcript in 0.6 s |
