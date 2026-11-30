@@ -86,10 +86,10 @@
   font-size: 1.5rem;
 }
 
-.admin .topbar-name {
-  font-size: var(--text-m);
-  font-weight: 600;
-  white-space: nowrap;
+.admin .topbar-word {
+  flex: none;
+  font-size: 1.125rem;
+  color: var(--ink);
 }
 
 .admin .topbar-sub {

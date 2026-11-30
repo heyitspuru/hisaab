@@ -20,7 +20,7 @@ import {
   TickIcon,
 } from "./icons";
 import { Journey } from "./Journey";
-import { Mark } from "./Mark";
+import { Mark, Wordmark } from "./Mark";
 import { NEXT, type Strings, T } from "./strings";
 import { BrowserListener, cue, type Listener, Player, recognitionSupported, recorderSupported, Ringer, SarvamListener } from "./voice";
 
@@ -663,9 +663,9 @@ export function Phone() {
             <Orb state="idle" />
           </div>
           <div className="home-copy">
-            <h1>
+            <h1 aria-label={T[uiLang].title}>
               <Mark className="home-mark" />
-              {T[uiLang].title}
+              {uiLang === "en" ? <Wordmark className="home-word" /> : T.hi.title}
             </h1>
             <p className="home-line">{T[uiLang].homeLine}</p>
           </div>
@@ -876,9 +876,9 @@ export function Phone() {
     <div className="site">
       <header className="nav">
         <div className="nav-bar">
-          <a className="brand" href="/">
+          <a className="brand" href="/" aria-label="Hisaab">
             <Mark className="brand-mark" />
-            <b>Hisaab</b>
+            <Wordmark className="brand-word" />
           </a>
           <nav className="nav-links">
             <a href="#how">{page.how}</a>

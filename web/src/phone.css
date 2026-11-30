@@ -48,8 +48,13 @@
 }
 
 .home-mark {
-  font-size: 2.5rem;
+  font-size: 2.75rem;
   color: var(--accent);
+}
+
+.home-word {
+  font-size: 2.25rem;
+  color: var(--ink);
 }
 
 .home-line {
@@ -1452,14 +1457,17 @@
   color: var(--accent);
 }
 
-.mark-ha {
-  fill: var(--surface);
+.mark-rupee {
+  stroke: var(--surface);
 }
 
-.brand b {
-  font-size: var(--text-l);
-  font-weight: 700;
-  letter-spacing: -0.02em;
+.word-dot {
+  fill: var(--coin-gold);
+}
+
+.brand-word {
+  font-size: 1.375rem;
+  color: var(--ink);
 }
 
 .nav-links {

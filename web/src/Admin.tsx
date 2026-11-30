@@ -12,7 +12,7 @@ import {
   type Turn,
 } from "./api";
 import { BackIcon } from "./icons";
-import { Mark } from "./Mark";
+import { Mark, Wordmark } from "./Mark";
 import { navigate } from "./nav";
 
 type State = ComplaintRow["state"];
@@ -106,9 +106,9 @@ export function Admin({ path }: { path: string }) {
     <div className="admin" lang="en">
       <header className="topbar">
         <div className="topbar-in">
-          <a className="topbar-home" href="/admin" onClick={home}>
+          <a className="topbar-home" href="/admin" onClick={home} aria-label="Hisaab, officials' dashboard">
             <Mark className="topbar-mark" />
-            <span className="topbar-name">Hisaab</span>
+            <Wordmark className="topbar-word" />
             <span className="topbar-sub">Officials' dashboard</span>
           </a>
           <div className="topbar-end">
